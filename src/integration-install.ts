@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { isAbsolute, join, normalize, relative, sep } from 'node:path';
+import { isSafeServerName } from './integration-config.js';
 import { installationPaths } from './installation-paths.js';
 import { LocalFileError, LocalFiles, retryTransient } from './local-files.js';
 import { scopedPath } from './safe-paths.js';
@@ -258,18 +259,6 @@ export function verifyInstalled(paths: IntegrationPaths, tool: ToolId, record: I
   return missing ? 'missing' : 'intact';
 }
 
-/**
- * What an update keeps: the new referenced version plus the version the registration actually
- * launched before the update. Never inferred from install time or version order, so an unused
- * staged candidate (a failed earlier update) cannot displace the real previous launch.
- */
-export function retainedVersions(manifest: Manifest, tool: ToolId, referenced: string | undefined, previous?: string): string[] {
-  const recorded = manifest.tools[tool]?.versions ?? {};
-  const keep = referenced ? [referenced] : [];
-  if (previous && previous !== referenced && previous in recorded) keep.push(previous);
-  return keep;
-}
-
 // ---------------------------------------------------------------------------------------------
 // Manifest (strict, through LocalFiles)
 // ---------------------------------------------------------------------------------------------
@@ -324,7 +313,9 @@ export function parseManifest(text: string): { manifest: Manifest } | { unreadab
     const registration = entry.registration;
     if (registration !== null) {
       if (!plain(registration) || !KEYS(registration, ['file', 'name'])) return bad;
-      if ((registration.file !== 'opencode.json' && registration.file !== 'opencode.jsonc') || typeof registration.name !== 'string' || !/^[a-z0-9_-]{1,64}$/.test(registration.name)) return bad;
+      if ((registration.file !== 'opencode.json' && registration.file !== 'opencode.jsonc') || typeof registration.name !== 'string') return bad;
+      // Keep reading names accepted by the original manifest parser, even if the editor refuses them.
+      if (!isSafeServerName(registration.name) && !/^[a-z0-9_-]{1,64}$/.test(registration.name)) return bad;
     }
     tools[id as ToolId] = { versions, registration: registration === null ? null : { file: registration.file as 'opencode.json' | 'opencode.jsonc', name: registration.name as string } };
   }
@@ -738,36 +729,4 @@ export async function stageRelease(paths: IntegrationPaths, release: ToolRelease
   } finally {
     try { removeTree(stage); } catch { /* reported by the next stale cleanup */ }
   }
-}
-
-// ---------------------------------------------------------------------------------------------
-// Prune
-// ---------------------------------------------------------------------------------------------
-
-/**
- * Removes recorded versions that are not in `keep`. A directory that cannot be removed (for example
- * EBUSY while a process runs it) stays recorded and is reported. Unrecorded directories are never touched.
- */
-export function pruneVersions(paths: IntegrationPaths, tool: ToolId, keep: string[], options: { remove?: (path: string) => void } = {}): { removed: string[]; kept: { version: string; reason: string }[] } {
-  const state = readManifest(paths);
-  if ('unreadable' in state) return { removed: [], kept: [{ version: '*', reason: state.unreadable }] };
-  const removed: string[] = [], kept: { version: string; reason: string }[] = [];
-  const remove = options.remove ?? removeTree;
-  for (const record of Object.values(state.manifest.tools[tool]?.versions ?? {})) {
-    if (keep.includes(record.version)) { kept.push({ version: record.version, reason: 'versión en uso o anterior conservada' }); continue; }
-    try {
-      const dir = versionDirectory(paths, tool, record);
-      scopedPath(paths.root, record.dir, true);
-      remove(dir);
-      removed.push(record.version);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT' || /does not exist/.test((error as Error).message)) removed.push(record.version);
-      else kept.push({ version: record.version, reason: `no se pudo eliminar: ${(error as NodeJS.ErrnoException).code ?? 'error'}` });
-    }
-  }
-  if (removed.length) {
-    try { updateManifest(paths, manifest => { for (const version of removed) delete manifest.tools[tool]?.versions[version]; }); }
-    catch { kept.push(...removed.splice(0).map(version => ({ version, reason: 'se eliminó el directorio pero no se pudo actualizar el manifiesto' }))); }
-  }
-  return { removed, kept };
 }

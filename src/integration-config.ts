@@ -30,6 +30,8 @@ const CANONICAL: Record<IntegrationId, string> = { context7: 'context7', engram:
 const SERVER_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
 const FORBIDDEN_NAMES = new Set(['__proto__', 'constructor', 'prototype']);
 
+export const isSafeServerName = (name: string): boolean => SERVER_NAME.test(name) && !FORBIDDEN_NAMES.has(name);
+
 const sha256 = (value: string | Uint8Array): string => createHash('sha256').update(value).digest('hex');
 /** Digest convention shared with `readLayers().target.beforeDigest`: sha256 of the raw bytes, or `absent`. */
 export const configDigest = (text: string | undefined): string => (text === undefined ? 'absent' : sha256(Buffer.from(text, 'utf8')));
@@ -83,7 +85,7 @@ function formatting(body: string): { eol: string; insertSpaces: boolean; tabSize
  * unrelated entries and credentials are untouched. Anything ambiguous refuses without output.
  */
 export function planServerEdit(text: string | undefined, name: string, change: ConfigEdit): { next: string } | { refused: string } {
-  if (!SERVER_NAME.test(name) || FORBIDDEN_NAMES.has(name)) return { refused: 'Nombre de servidor no válido; no se escribió nada.' };
+  if (!isSafeServerName(name)) return { refused: 'Nombre de servidor no válido; no se escribió nada.' };
   const bom = text !== undefined && text.charCodeAt(0) === 0xfeff;
   const original = text === undefined ? '' : stripBom(text);
   const base = original.trim() ? original : '{}';

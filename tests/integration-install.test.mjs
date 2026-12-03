@@ -9,8 +9,8 @@ import { join } from 'node:path';
 import { installationPaths } from '../dist/installation-paths.js';
 import {
   CATALOG, IntegrationInstallError, catalogRelease, integrationPaths, launchCommand, launchFiles, lookupLatest,
-  managedCommands, managedVersionForCommand, mcpCommand, parseManifest, platformKey, preflightListing, pruneVersions,
-  readManifest, recordInstalled, retainedVersions, setRegistration, stageRelease, validateTree, verifyInstalled,
+  managedCommands, managedVersionForCommand, mcpCommand, parseManifest, platformKey, preflightListing,
+  readManifest, recordInstalled, setRegistration, stageRelease, validateTree, verifyInstalled,
 } from '../dist/integration-install.js';
 
 const PLATFORM = 'win32-x64';
@@ -446,6 +446,14 @@ test('manifest parser is strict about every field', () => {
   assert.ok('unreadable' in parseManifest('null'));
 });
 
+test('manifest registration names preserve editor-safe and previously readable aliases', () => {
+  for (const name of ['Engram.Team', '_legacy', '-legacy', 'constructor', 'prototype', '__proto__']) {
+    const manifest = sampleManifest();
+    manifest.tools.engram.registration.name = name;
+    assert.deepEqual(parseManifest(JSON.stringify(manifest)), { manifest }, name);
+  }
+});
+
 test('an unreadable manifest blocks installs, is reported and its bytes are never rewritten', async t => {
   const { paths } = fixture(t);
   fs.mkdirSync(join(paths.root), { recursive: true });
@@ -458,7 +466,6 @@ test('an unreadable manifest blocks installs, is reported and its bytes are neve
   assert.throws(() => setRegistration(paths, 'engram', null), error => error instanceof IntegrationInstallError);
   assert.throws(() => recordInstalled(paths, 'engram', sampleManifest().tools.engram.versions['3.7.2']), IntegrationInstallError);
   assert.equal(fs.readFileSync(paths.manifestPath, 'utf8'), bytes);
-  assert.equal(pruneVersions(paths, 'engram', []).removed.length, 0);
 });
 
 test('manifest through a linked directory is unreadable and writes are refused', t => {
@@ -482,7 +489,7 @@ test('manifest is written through LocalFiles: atomic, lock-free afterwards and r
   assert.equal(readManifest(paths).manifest.tools.codegraph.registration, null);
 });
 
-// --- Update retention and prune --------------------------------------------------------------
+// --- Staging lifecycle -----------------------------------------------------------------------
 
 async function installVersions(t, versions) {
   const { paths } = fixture(t);
@@ -502,38 +509,11 @@ async function installVersions(t, versions) {
   return { paths, records };
 }
 
-test('versions coexist; the previous one stays usable and retention keeps the referenced plus the actual previous launch', async t => {
+test('staging multiple versions keeps each launcher intact', async t => {
   const { paths, records } = await installVersions(t, ['1.2.3', '1.2.4', '1.2.5']);
   for (const record of records) assert.equal(verifyInstalled(paths, 'engram', record), 'intact');
   const manifest = readManifest(paths).manifest;
-  // The previous version is the one the registration actually launched, never inferred from time or order.
-  assert.deepEqual(retainedVersions(manifest, 'engram', '1.2.5', '1.2.3'), ['1.2.5', '1.2.3']);
-  assert.deepEqual(retainedVersions(manifest, 'engram', '1.2.5'), ['1.2.5']);
-  assert.deepEqual(retainedVersions(manifest, 'engram', undefined), []);
-  assert.deepEqual(retainedVersions(manifest, 'engram', '1.2.3', '1.2.3'), ['1.2.3']);
-  assert.deepEqual(retainedVersions(manifest, 'engram', '1.2.5', '9.9.9'), ['1.2.5'], 'an unrecorded previous version is not invented');
-});
-
-test('prune removes only recorded unreferenced versions, tolerates EBUSY and spares unrecorded directories', async t => {
-  const { paths, records } = await installVersions(t, ['1.2.3', '1.2.4', '1.2.5']);
-  const unrecorded = join(paths.toolRoot('engram'), 'handmade');
-  fs.mkdirSync(unrecorded);
-  fs.writeFileSync(join(unrecorded, 'keep.txt'), 'mine');
-  const busy = join(paths.root, records[0].dir);
-  const result = pruneVersions(paths, 'engram', ['1.2.5', '1.2.4'], {
-    remove: path => { if (path === busy) throw Object.assign(new Error('busy'), { code: 'EBUSY' }); fs.rmSync(path, { recursive: true }); },
-  });
-  assert.deepEqual(result.removed, []);
-  assert.ok(result.kept.some(entry => entry.version === '1.2.3' && /EBUSY/.test(entry.reason)));
-  assert.ok(fs.existsSync(busy));
-  assert.ok('1.2.3' in readManifest(paths).manifest.tools.engram.versions, 'still recorded because it is still there');
-  // Once nothing holds it, the next prune removes it and its record.
-  const second = pruneVersions(paths, 'engram', ['1.2.5', '1.2.4']);
-  assert.deepEqual(second.removed, ['1.2.3']);
-  assert.equal(fs.existsSync(busy), false);
-  assert.deepEqual(Object.keys(readManifest(paths).manifest.tools.engram.versions).sort(), ['1.2.4', '1.2.5']);
-  assert.equal(fs.readFileSync(join(unrecorded, 'keep.txt'), 'utf8'), 'mine');
-  for (const record of records.slice(1)) assert.equal(verifyInstalled(paths, 'engram', record), 'intact');
+  assert.deepEqual(Object.keys(manifest.tools.engram.versions).sort(), ['1.2.3', '1.2.4', '1.2.5']);
 });
 
 test('stale stage directories older than an hour are removed at the next install; fresh ones are kept', async t => {

@@ -11,8 +11,8 @@ import {
 } from './integration-config.js';
 import {
   CATALOG, IntegrationInstallError, catalogRelease, compareVersions, defaultRun, integrationPaths, isolatedEnv, launchCommand,
-  lookupLatest, managedCommands, managedVersionForCommand, mcpCommand, platformKey, pruneVersions, readManifest,
-  retainedVersions, setRegistration, stageRelease, verifyInstalled, versionDirectory,
+  lookupLatest, managedCommands, managedVersionForCommand, mcpCommand, platformKey, readManifest,
+  setRegistration, stageRelease, verifyInstalled, versionDirectory,
   type InstalledVersion, type IntegrationPaths, type Manifest, type PlatformKey, type ToolId, type ToolRelease,
 } from './integration-install.js';
 
@@ -65,9 +65,12 @@ export type InitFingerprint = {
 /** Digest of every external input an action was reviewed against (config layer files and the manifest). */
 export type Digests = Record<string, string>;
 
+type ManagedUpdateTarget = { file: string; name: string };
+
 export type IntegrationAction =
   | { kind: 'configure'; tool: 'context7'; digests: Digests }
-  | { kind: 'install' | 'update'; tool: ToolId; release: ToolRelease; digests: Digests }
+  | { kind: 'install'; tool: ToolId; release: ToolRelease; digests: Digests }
+  | { kind: 'update'; tool: ToolId; release: ToolRelease; digests: Digests; target: ManagedUpdateTarget; fromVersion: string }
   | { kind: 'register-external'; tool: ToolId; executable: string; digests: Digests }
   | { kind: 'init'; tool: 'codegraph'; target: InitFingerprint };
 
@@ -227,6 +230,19 @@ function classifyTool(r: Read, id: IntegrationId): Classification {
   return classify(id, r.layers, commands);
 }
 
+function managedUpdateTarget(r: Read, cls: Classification): ManagedUpdateTarget | undefined {
+  if (cls.state === 'reuse' && cls.source === 'managed' && cls.scope === 'global' && !cls.legacy && cls.file === r.layers.target.path) {
+    const command = commandOf(effectiveEntry(r.layers, cls.file, cls.name));
+    // A no-op checks the editor's name and existing-target guards without needing a new release.
+    if (command && 'next' in planServerEdit(r.layers.target.text, cls.name, { command: { from: command, to: command } })) {
+      return { file: cls.file, name: cls.name };
+    }
+  }
+  return undefined;
+}
+
+const NOT_WRITABLE = 'El registro no está en el archivo global editable.';
+
 /** First native executable called `name` on PATH (`.exe` on Windows, executable file elsewhere). */
 export function findNative(name: string, env: NodeJS.ProcessEnv, platform: NodeJS.Platform): string | undefined {
   const pathValue = env.PATH ?? env.Path ?? '';
@@ -316,7 +332,7 @@ function toolStatus(r: Read, id: IntegrationId): ToolStatus {
       status.installed = integrity === 'intact'
         ? { value: 'yes', detail: `gestionada por MDD, versión ${record.version}` }
         : { value: 'no', detail: `la versión gestionada ${record.version} está ${integrity === 'missing' ? 'incompleta' : 'alterada'}; MDD no la actualiza` };
-      offerUpdate(r, id as ToolId, record, integrity, status);
+      offerUpdate(r, id as ToolId, cls, record, integrity, status);
     }
     return status;
   }
@@ -345,15 +361,18 @@ function offerInstall(r: Read, tool: ToolId, status: ToolStatus): void {
   if (found) status.offers.push({ kind: 'register-external', tool, executable: found, digests: r.digests });
 }
 
-function offerUpdate(r: Read, tool: ToolId, record: InstalledVersion, integrity: string, status: ToolStatus): void {
+function offerUpdate(r: Read, tool: ToolId, cls: Classification, record: InstalledVersion, integrity: string, status: ToolStatus): void {
   const { ctx } = r;
   if (integrity !== 'intact') { status.notices.push('No se ofrece actualizar una versión incompleta o alterada.'); return; }
   if (!ctx.pkey) return;
   if (r.layers.blockers.length) { status.notices.push(blockedText(r)); return; }
+  const target = managedUpdateTarget(r, cls);
+  if (!target) { status.notices.push(NOT_WRITABLE); return; }
   const release = catalogRelease(tool, ctx.pkey, ctx.deps);
   if ('rejected' in release || compareVersions(release.version, record.version) <= 0) return;
   const gate = formatGate(record, release);
-  if (gate) status.notices.push(gate); else status.offers.push({ kind: 'update', tool, release, digests: r.digests });
+  if (gate) status.notices.push(gate);
+  else status.offers.push({ kind: 'update', tool, release, digests: r.digests, target, fromVersion: record.version });
 }
 
 const blockedText = (r: Read): string => `No se puede modificar la configuración con seguridad: ${r.layers.blockers.join(' ')}`;
@@ -380,17 +399,19 @@ export async function lookupOffer(tool: ToolId, deps: IntegrationDeps): Promise<
   const record = command && r.manifest ? managedVersionForCommand(ctx.paths, tool, r.manifest, command, ctx.catalog) : undefined;
   if (r.layers.blockers.length) return { rejected: blockedText(r) };
   if (!record) return { rejected: 'Solo se busca una versión más nueva para una instalación gestionada por MDD.' };
+  const target = managedUpdateTarget(r, cls);
+  if (!target) return { rejected: NOT_WRITABLE };
   if (verifyInstalled(ctx.paths, tool, record) !== 'intact') return { rejected: 'La versión gestionada está incompleta o alterada.' };
   const release = await lookupLatest(tool, ctx.pkey, deps, record.version);
   if ('rejected' in release) return release;
   const gate = formatGate(record, release);
-  return gate ? { rejected: gate } : { offer: { kind: 'update', tool, release, digests: r.digests } };
+  return gate ? { rejected: gate } : { offer: { kind: 'update', tool, release, digests: r.digests, target, fromVersion: record.version } };
 }
 
 /** Everything the final review shows for an action (no effects). */
 export function reviewOf(action: IntegrationAction, deps: IntegrationDeps): ReviewItem {
   const ctx = context(deps);
-  const configFile = action.kind === 'init' ? undefined : read(ctx).layers.target.path;
+  const configFile = action.kind === 'init' ? undefined : action.kind === 'update' ? action.target.file : read(ctx).layers.target.path;
   const base = { tool: action.tool as IntegrationId, kind: action.kind, notes: [] as string[] };
   if (action.kind === 'configure') {
     return { ...base, server: 'context7', command: ['remote', CONTEXT7_URL], source: CONTEXT7_URL, configFile: configFile!,
@@ -420,12 +441,11 @@ export function reviewOf(action: IntegrationAction, deps: IntegrationDeps): Revi
     ? ['Integridad según los metadatos de GitHub al consultar; no revisado por MDD.'] : [];
   if (action.tool === 'engram') notes.push('Engram abre cualquier ~/.engram (o ENGRAM_DATA_DIR) existente y puede repararlo o migrarlo según su política; MDD no lo lee ni lo respalda.');
   if (action.kind === 'update') {
-    const current = inspect(deps).tools.find(tool => tool.id === action.tool)?.version ?? 'desconocida';
-    notes.push(`Versión actual: ${current}; candidata: ${action.release.version}.`);
+    notes.push(`Versión actual: ${action.fromVersion}; candidata: ${action.release.version}.`);
     notes.push('Volver a la versión anterior es solo de binarios; no revierte cambios en los datos.', RESTART_NOTE);
   }
   return { ...base, version: action.release.version, source: action.release.url, sha256: action.release.sha256, destination: dir,
-    configFile: configFile!, server: action.tool, command: mcpCommand(action.tool, dir, platform, ctx.catalog), notes };
+    configFile: configFile!, server: action.kind === 'update' ? action.target.name : action.tool, command: mcpCommand(action.tool, dir, platform, ctx.catalog), notes };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -443,11 +463,14 @@ type Commit = { ok: true; digest: string } | { ok: false; attempted: boolean; re
 async function commitServer(
   ctx: Ctx, expected: Digests, carry: Carry, name: string,
   change: Parameters<typeof planServerEdit>[2], check: (server: unknown) => boolean,
+  update?: Extract<IntegrationAction, { kind: 'update' }>,
 ): Promise<Commit> {
   const fresh = read(ctx);
   if (fresh.layers.blockers.length) return { ok: false, attempted: false, reason: blockedText(fresh) };
   const changed = stale(expected, fresh.digests, carry);
-  if (changed) return { ok: false, attempted: false, reason: STALE };
+  if (changed || (update && !isDeepStrictEqual(managedUpdateTarget(fresh, classifyTool(fresh, update.tool)), update.target))) {
+    return { ok: false, attempted: false, reason: STALE };
+  }
   const plan = planServerEdit(fresh.layers.target.text, name, change);
   if ('refused' in plan) return { ok: false, attempted: false, reason: plan.refused };
   const target = fresh.layers.target;
@@ -512,16 +535,19 @@ async function runInstall(a: Extract<IntegrationAction, { kind: 'install' | 'upd
   if (stale(a.digests, before.digests, carry)) return notAttempted(a, STALE);
   const cls = classifyTool(before, tool);
 
-  let from: string[] | undefined, current: InstalledVersion | undefined;
+  let from: string[] | undefined;
   if (a.kind === 'install') {
     if (cls.state === 'reuse') return result(a, 'unchanged', cls.reason);
     if (cls.state !== 'absent') return notAttempted(a, cls.reason);
   } else {
     if (cls.state !== 'reuse' || cls.source !== 'managed') return notAttempted(a, 'El registro ya no es una instalación gestionada por MDD (editado o externo); no se actualiza.');
-    if (cls.legacy || cls.file !== before.layers.target.path) return notAttempted(a, 'El registro no está en el archivo global editable; no se actualiza.');
+    const target = managedUpdateTarget(before, cls);
+    if (!target) return notAttempted(a, NOT_WRITABLE);
+    if (!isDeepStrictEqual(a.target, target)) return notAttempted(a, STALE);
     from = commandOf(effectiveEntry(before.layers, cls.file, cls.name));
-    current = from ? managedVersionForCommand(ctx.paths, tool, before.manifest, from, ctx.catalog) : undefined;
+    const current = from ? managedVersionForCommand(ctx.paths, tool, before.manifest, from, ctx.catalog) : undefined;
     if (!from || !current) return notAttempted(a, 'El registro no coincide con ninguna versión instalada por MDD; no se actualiza.');
+    if (current.version !== a.fromVersion) return notAttempted(a, STALE);
     if (verifyInstalled(ctx.paths, tool, current) !== 'intact') return notAttempted(a, 'La versión instalada está incompleta o alterada; no se actualiza.');
     const gate = formatGate(current, release);
     if (gate) return notAttempted(a, gate);
@@ -547,26 +573,18 @@ async function runInstall(a: Extract<IntegrationAction, { kind: 'install' | 'upd
   const command = mcpCommand(tool, dir, ctx.pkey, ctx.catalog);
   const installed = [`${LABELS[tool]} ${staged.record.version} en ${dir}${staged.reused ? ' (ya presente)' : ''}`];
   const unused = ['La versión nueva quedó instalada y sin usar; el registro de OpenCode no cambió.'];
+  const name = a.kind === 'update' ? a.target.name : tool;
+  const file = a.kind === 'update' ? a.target.file : before.layers.target.path;
   const commit = a.kind === 'install'
     ? await commitServer(ctx, a.digests, carry, tool, { add: { type: 'local', command } }, (s) => isDeepStrictEqual((s as { command?: unknown } | undefined)?.command, command))
-    : await commitServer(ctx, a.digests, carry, tool, { command: { from: from!, to: command } }, sameCommandOf(command));
+    : await commitServer(ctx, a.digests, carry, name, { command: { from: from!, to: command } }, sameCommandOf(command), a);
   if (!commit.ok) return commitFailure(a, commit, installed, unused);
 
-  const effects = [...installed, `mcp.servers.${tool} en ${before.layers.target.path}`];
+  const effects = [...installed, `mcp.servers.${name} en ${file}`];
   const residual: string[] = [];
-  try { setRegistration(ctx.paths, tool, { file: basename(before.layers.target.path) as 'opencode.json' | 'opencode.jsonc', name: tool }); }
+  try { setRegistration(ctx.paths, tool, { file: basename(file) as 'opencode.json' | 'opencode.jsonc', name }); }
   catch { residual.push('No se pudo anotar el registro en el manifiesto; la configuración de OpenCode es la fuente de verdad.'); }
   track();
-  if (a.kind === 'update') {
-    const state = readManifest(ctx.paths);
-    if ('manifest' in state) {
-      const keep = retainedVersions(state.manifest, tool, release.version, current?.version);
-      const pruned = pruneVersions(ctx.paths, tool, keep);
-      if (pruned.removed.length) effects.push(`Versiones antiguas eliminadas: ${pruned.removed.join(', ')}`);
-      for (const kept of pruned.kept) if (!keep.includes(kept.version)) residual.push(`${kept.version}: ${kept.reason}`);
-      track();
-    }
-  }
   const reconnect = a.kind === 'update';
   const note = reconnect ? ` ${tool === 'codegraph' ? `${RESTART_NOTE} ${CODEGRAPH_NOTE}` : RESTART_NOTE}` : '';
   return result(a, 'completed', `${LABELS[tool]} ${a.kind === 'install' ? 'instalado y registrado' : 'actualizado'}.${note}`, { effects, residual, restart: reconnect });

@@ -40,12 +40,12 @@ function world(t, { version = '1.2.3', format, path = [], files = {} } = {}) {
   return { base, home, config, project, bin, configFile: join(config, 'opencode', 'opencode.json'), version, format, path };
 }
 
-function engine(w, { version = w.version, format = w.format, runResult, onFetch, fail } = {}) {
+function engine(w, { version = w.version, format = w.format, runResult, onFetch, fail, engramFile } = {}) {
   const archives = { engram: Buffer.from(`engram-${version}`), codegraph: Buffer.from(`codegraph-${version}`) };
   const catalog = catalogFor(version, archives, format);
   const calls = { fetch: [], run: [], extract: 0 };
   const layout = {
-    engram: { 'engram.exe': `ENGRAM-${version}` },
+    engram: { 'engram.exe': engramFile ?? `ENGRAM-${version}` },
     codegraph: { 'codegraph-win32-x64/node.exe': `NODE-${version}`, 'codegraph-win32-x64/lib/dist/bin/codegraph.js': `JS-${version}` },
   };
   const deps = {
@@ -65,7 +65,7 @@ function engine(w, { version = w.version, format = w.format, runResult, onFetch,
       const id = fs.readFileSync(archive).equals(archives.engram) ? 'engram' : 'codegraph';
       for (const [rel, content] of Object.entries(layout[id])) {
         fs.mkdirSync(join(dest, ...rel.split('/').slice(0, -1)), { recursive: true });
-        fs.writeFileSync(join(dest, ...rel.split('/')), content);
+        fs.writeFileSync(join(dest, ...rel.split('/')), content, engramFile && id === 'engram' ? { mode: 0o755 } : undefined);
       }
     },
     run: (file, args, options) => {
@@ -212,14 +212,20 @@ test('a failed download activates nothing and reports the stage', async t => {
   assert.equal(report.restartNote, undefined);
 });
 
-test('update vA to vB changes only the command, keeps other fields and the previous version, and prunes older ones', async t => {
+test('updates retain the binary another project references and an unused candidate', async t => {
   const w = world(t);
-  const a = engine(w, { version: '1.2.3' });
+  const engramFile = "#!/bin/sh\nprintf '%s\\n' 'ENGRAM-1.2.3'\n";
+  const a = engine(w, { version: '1.2.3', engramFile });
   await apply([offer(inspect(a.deps), 'engram', 'install')], a.deps);
   const servers = parseServers(w);
   servers.engram.enabled = true;
   seedConfig(w, `${JSON.stringify({ mcp: { servers } }, null, 2)}\n`);
   const oldCommand = servers.engram.command;
+  const otherProject = join(w.base, 'another-project');
+  const otherConfig = join(otherProject, 'opencode.json');
+  fs.mkdirSync(otherProject);
+  fs.writeFileSync(otherConfig, JSON.stringify({ mcp: { servers } }));
+  const otherBytes = fs.readFileSync(otherConfig, 'utf8');
 
   const b = engine(w, { version: '1.3.0' });
   const snapshot = inspect(b.deps);
@@ -243,13 +249,190 @@ test('update vA to vB changes only the command, keeps other fields and the previ
   assert.ok(fs.existsSync(oldCommand[0]), 'the previous version stays usable');
   assert.deepEqual(Object.keys(readManifest(paths).manifest.tools.engram.versions).sort(), ['1.2.3', '1.3.0']);
 
-  // A third version prunes the oldest, retaining the one just replaced.
+  // A failed activation leaves a candidate installed without changing the registration.
+  const beforeFailed = readConfig(w);
+  const unused = engine(w, { version: '1.3.1', onFetch: () => seedConfig(w, `${beforeFailed}\n`) });
+  const failed = await apply([offer(inspect(unused.deps), 'engram', 'update')], unused.deps);
+  assert.equal(failed.results[0].outcome, 'failed');
+  assert.match(failed.results[0].reason, /Cambió desde la revisión/);
+  assert.deepEqual(parseServers(w).engram, next);
+  const candidate = readManifest(paths).manifest.tools.engram.versions['1.3.1'];
+  const stagedExe = join(paths.root, candidate.dir, 'engram.exe');
+
   const c = engine(w, { version: '1.4.0' });
   const third = await apply([offer(inspect(c.deps), 'engram', 'update')], c.deps);
   assert.equal(third.results[0].outcome, 'completed');
-  assert.ok(third.results[0].effects.some(x => /eliminadas: 1\.2\.3/.test(x)));
-  assert.deepEqual(Object.keys(readManifest(paths).manifest.tools.engram.versions).sort(), ['1.3.0', '1.4.0']);
-  assert.equal(fs.existsSync(oldCommand[0]), false);
+  assert.equal(fs.readFileSync(otherConfig, 'utf8'), otherBytes);
+  const other = tool(inspect({ ...c.deps, cwd: otherProject }), 'engram');
+  assert.equal(other.version, '1.2.3');
+  assert.equal(other.installed.value, 'yes');
+  assert.equal(fs.readFileSync(oldCommand[0], 'utf8'), engramFile);
+  if (process.platform !== 'win32') {
+    const [file, ...args] = parse(otherBytes).mcp.servers.engram.command;
+    assert.equal(execFileSync(file, args, { cwd: otherProject, env: { HOME: w.home }, encoding: 'utf8' }), 'ENGRAM-1.2.3\n');
+  }
+  assert.equal(fs.readFileSync(stagedExe, 'utf8'), 'ENGRAM-1.3.1');
+  assert.deepEqual(Object.keys(readManifest(paths).manifest.tools.engram.versions).sort(), ['1.2.3', '1.3.0', '1.3.1', '1.4.0']);
+});
+
+for (const origin of ['catalog', 'lookup']) {
+  test(`${origin} update edits only the reviewed global alias`, async t => {
+    const w = world(t);
+    const a = engine(w);
+    await apply([offer(inspect(a.deps), 'engram', 'install')], a.deps);
+    const alias = { ...parseServers(w).engram, enabled: true, environment: { KEEP: 'yes' } };
+    const other = { type: 'remote', url: 'https://example.test/mcp' };
+    const json = w.configFile;
+    fs.unlinkSync(json);
+    w.configFile += 'c';
+    seedConfig(w, `// keep comment\n${JSON.stringify({ theme: 'dark', mcp: { servers: { memory: alias, other } } }, null, 2)}\n`);
+
+    const version = '1.3.0';
+    const b = engine(w, { version });
+    let action = offer(inspect(b.deps), 'engram', 'update');
+    if (origin === 'lookup') {
+      const pin = engine(w);
+      const release = action.release;
+      pin.deps.fetch = async url => {
+        if (url.startsWith('https://api.github.com/')) return Response.json([{
+          tag_name: `v${version}`, draft: false, prerelease: false,
+          assets: [{ name: release.asset, size: release.size, digest: `sha256:${release.sha256}` }],
+        }]);
+        if (url.endsWith('/checksums.txt')) return new Response(`${release.sha256}  ${release.asset}\n`);
+        if (url.startsWith('https://raw.githubusercontent.com/')) return new Response('const schemaVersion = 1\n');
+        assert.fail(`unexpected metadata request: ${url}`);
+      };
+      const found = await lookupOffer('engram', pin.deps);
+      assert.ok(found.offer, found.rejected);
+      action = found.offer;
+    }
+
+    const review = reviewOf(action, b.deps);
+    assert.equal(review.server, 'memory');
+    assert.equal(review.configFile, w.configFile);
+    assert.equal(action.release.origin, origin);
+    const [result] = (await apply([action], origin === 'lookup' ? {
+      ...b.deps,
+      fetch: async url => {
+        assert.equal(url, action.release.url);
+        return new Response(`engram-${version}`);
+      },
+    } : b.deps)).results;
+    assert.equal(result.outcome, 'completed');
+    assert.ok(result.effects.includes(`mcp.servers.memory en ${w.configFile}`));
+    assert.match(readConfig(w), /^\/\/ keep comment/);
+    assert.equal(parse(readConfig(w)).theme, 'dark');
+    assert.deepEqual(parseServers(w), { memory: { ...alias, command: review.command }, other });
+    assert.notDeepEqual(review.command, alias.command);
+    assert.deepEqual(readManifest(configPaths(w)).manifest.tools.engram.registration, { file: 'opencode.jsonc', name: 'memory' });
+    assert.equal(fs.existsSync(json), false);
+  });
+}
+
+test('mixed-case dotted alias survives consecutive managed updates', async t => {
+  const w = world(t);
+  const a = engine(w);
+  await apply([offer(inspect(a.deps), 'engram', 'install')], a.deps);
+  const name = 'Engram.Team';
+  const alias = { ...parseServers(w).engram, environment: { KEEP: 'yes' } };
+  const other = { type: 'remote', url: 'https://example.test/mcp' };
+  seedConfig(w, JSON.stringify({ theme: 'dark', mcp: { servers: { [name]: alias, other } } }));
+
+  for (const version of ['1.3.0', '1.4.0']) {
+    const e = engine(w, { version });
+    const action = offer(inspect(e.deps), 'engram', 'update');
+    assert.ok(action, `offer for ${version}`);
+    const review = reviewOf(action, e.deps);
+    assert.equal(review.server, name);
+    const [result] = (await apply([action], e.deps)).results;
+    assert.equal(result.outcome, 'completed');
+    assert.ok(result.effects.includes(`mcp.servers.${name} en ${w.configFile}`));
+    assert.deepEqual(parse(readConfig(w)), { theme: 'dark', mcp: { servers: { [name]: { ...alias, command: review.command }, other } } });
+    const state = readManifest(configPaths(w));
+    assert.ok(state.manifest, state.unreadable);
+    assert.deepEqual(state.manifest.tools.engram.registration, { file: 'opencode.json', name });
+  }
+});
+
+test('editor-refused aliases never offer managed updates or cause side effects', async t => {
+  const w = world(t);
+  const a = engine(w);
+  await apply([offer(inspect(a.deps), 'engram', 'install')], a.deps);
+  const alias = parseServers(w).engram;
+  const b = engine(w, { version: '1.3.0' });
+  const reviewed = offer(inspect(b.deps), 'engram', 'update');
+  const paths = configPaths(w);
+  for (const [name, legacy] of [['Engram.Team', { 'Engram.Team': alias }], ['engram team', {}]]) {
+    await t.test(name, async () => {
+      const e = engine(w, { version: name.includes('.') ? '1.3.1' : '1.3.0' });
+      const manifest = fs.readFileSync(paths.manifestPath, 'utf8');
+      const tree = fs.readdirSync(paths.root, { recursive: true }).sort();
+      const text = JSON.stringify({ mcp: { ...legacy, servers: { [name]: alias } } });
+      seedConfig(w, text);
+      const snapshot = inspect(e.deps);
+      const status = tool(snapshot, 'engram');
+      assert.equal(status.state, 'managed');
+      const lookup = await lookupOffer('engram', e.deps);
+      const [result] = (await apply([{
+        ...reviewed, release: catalogRelease('engram', PLATFORM, e.deps),
+        digests: snapshot.digests, target: { file: w.configFile, name },
+      }], e.deps)).results;
+      assert.deepEqual({
+        offers: status.offers.map(o => o.kind), rejectedLookup: Boolean(lookup.rejected),
+        outcome: result.outcome, fetch: e.calls.fetch, extract: e.calls.extract,
+        config: readConfig(w), manifest: fs.readFileSync(paths.manifestPath, 'utf8'),
+        tree: fs.readdirSync(paths.root, { recursive: true }).sort(),
+      }, { offers: [], rejectedLookup: true, outcome: 'not-attempted', fetch: [], extract: 0, config: text, manifest, tree });
+    });
+  }
+});
+
+test('managed project, legacy and non-target global entries do not offer updates or fetch metadata', async t => {
+  const w = world(t);
+  const a = engine(w);
+  await apply([offer(inspect(a.deps), 'engram', 'install')], a.deps);
+  const alias = parseServers(w).engram;
+  const projectFile = join(w.project, 'opencode.json');
+  const b = engine(w, { version: '1.3.0' });
+
+  for (const location of ['project', 'legacy', 'non-target global']) {
+    const modern = JSON.stringify({ mcp: { servers: { memory: alias } } });
+    seedConfig(w, location === 'legacy' ? JSON.stringify({ mcp: { memory: alias } }) : location === 'project' ? '{}' : modern);
+    if (location === 'project') fs.writeFileSync(projectFile, modern);
+    if (location === 'non-target global') fs.writeFileSync(`${w.configFile}c`, '{}');
+    const status = tool(inspect(b.deps), 'engram');
+    assert.equal(status.state, 'managed', location);
+    assert.equal(status.offers.length, 0, location);
+    assert.match((await lookupOffer('engram', b.deps)).rejected, /archivo global editable/, location);
+    if (location === 'project') fs.unlinkSync(projectFile);
+  }
+  assert.deepEqual(b.calls.fetch, []);
+});
+
+test('review keeps the original update destination and refuses a renamed alias before staging', async t => {
+  const w = world(t);
+  const a = engine(w);
+  await apply([offer(inspect(a.deps), 'engram', 'install')], a.deps);
+  const alias = parseServers(w).engram;
+  seedConfig(w, JSON.stringify({ mcp: { servers: { memory: alias } } }));
+  const b = engine(w, { version: '1.3.0' });
+  const action = offer(inspect(b.deps), 'engram', 'update');
+  fs.renameSync(w.configFile, `${w.configFile}c`);
+  const renamed = JSON.stringify({ mcp: { servers: { renamed: alias } } });
+  fs.writeFileSync(`${w.configFile}c`, renamed);
+
+  const review = reviewOf(action, b.deps);
+  assert.equal(review.configFile, w.configFile);
+  assert.equal(review.server, 'memory');
+  const [result] = (await apply([action], b.deps)).results;
+  assert.equal(result.outcome, 'not-attempted');
+  assert.match(result.reason, /Cambió desde la revisión/);
+  const [replayed] = (await apply([{ ...action, digests: inspect(b.deps).digests }], b.deps)).results;
+  assert.equal(replayed.outcome, 'not-attempted', 'refreshed digests cannot redirect the originally reviewed action');
+  assert.match(replayed.reason, /Cambió desde la revisión/);
+  assert.deepEqual(b.calls.fetch, []);
+  assert.equal(fs.existsSync(w.configFile), false);
+  assert.equal(fs.readFileSync(`${w.configFile}c`, 'utf8'), renamed);
 });
 
 test('format change blocks the update, and a forced action is not attempted', async t => {
@@ -260,7 +443,8 @@ test('format change blocks the update, and a forced action is not attempted', as
   const snapshot = inspect(b.deps);
   assert.equal(offer(snapshot, 'codegraph', 'update'), undefined);
   assert.match(tool(snapshot, 'codegraph').notices.join(' '), /formato del índice|el índice/);
-  const forced = { kind: 'update', tool: 'codegraph', release: catalogRelease('codegraph', PLATFORM, b.deps), digests: snapshot.digests };
+  const forced = { kind: 'update', tool: 'codegraph', release: catalogRelease('codegraph', PLATFORM, b.deps), digests: snapshot.digests,
+    target: { file: w.configFile, name: 'codegraph' }, fromVersion: '1.2.3' };
   const before = readConfig(w);
   const report = await apply([forced], b.deps);
   assert.equal(report.results[0].outcome, 'not-attempted');
@@ -617,28 +801,6 @@ test('init uses an ordinary native external CodeGraph from PATH, never an npm sh
   fs.rmSync(join(root, '.codegraph'), { recursive: true });
   e.deps.env.OPENCODE_CONFIG_CONTENT = '{}';
   assert.equal(checkInitTarget(root, e.deps).ok.launcher, null);
-});
-
-test('update retention keeps the actual previous launch even after a failed unused candidate', async t => {
-  const w = world(t);
-  const a = engine(w, { version: '1.2.3' });
-  await apply([offer(inspect(a.deps), 'engram', 'install')], a.deps);
-  const previous = parseServers(w).engram.command[0];
-
-  const b = engine(w, { version: '1.3.0', onFetch: () => {
-    const servers = parseServers(w);
-    fs.writeFileSync(w.configFile, JSON.stringify({ theme: 'changed during download', mcp: { servers } }));
-  } });
-  const failed = await apply([offer(inspect(b.deps), 'engram', 'update')], b.deps);
-  assert.equal(failed.results[0].outcome, 'failed');
-  assert.equal(parseServers(w).engram.command[0], previous);
-
-  const c = engine(w, { version: '1.4.0' });
-  const report = await apply([offer(inspect(c.deps), 'engram', 'update')], c.deps);
-  assert.equal(report.results[0].outcome, 'completed');
-  assert.equal(fs.existsSync(previous), true, 'the version the registration launched before the update is retained');
-  assert.ok(!report.results[0].effects.some(x => /eliminadas: .*1\.2\.3/.test(x)));
-  assert.deepEqual(Object.keys(readManifest(configPaths(w)).manifest.tools.engram.versions).sort(), ['1.2.3', '1.4.0']);
 });
 
 // ---------------------------------------------------------------------------------------------

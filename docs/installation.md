@@ -562,12 +562,15 @@ cancelás, volvés atrás o se cierra la entrada, no se descarga, escribe ni eje
   tamaño y sha256 verificados, bajo `mdd/integrations/<herramienta>/<versión>/`, separados del
   gestor de versiones de MDD: `mdd-ai use` nunca instala, actualiza ni borra una integración, y
   las integraciones no toman el bloqueo del gestor. La actualización es una acción explícita, solo
-  para lo que instaló MDD, y cambia únicamente el `command` de la entrada. No hay búsqueda
-  automática de “la última”: la versión de cada release de MDD está fijada. Una búsqueda de la
-  versión estable es explícita y solo informa.
+  para lo que instaló MDD, y cambia únicamente el `command` de la entrada revisada, aunque tenga
+  otro nombre. Si la entrada no está en el archivo global editable (por ejemplo, está en un
+  proyecto o usa la estructura antigua), MDD no ofrece actualizarla ni consulta versiones para
+  ella. No hay búsqueda automática de “la última”: la versión de cada release de MDD está fijada.
+  Una búsqueda de la versión estable es explícita y solo informa.
 - **Puerta de formato.** Una actualización se rechaza si cambia el formato de los datos o del
-  índice de la herramienta; se informa como migración y no se hace sola. Se conserva la versión
-  anterior (no se borran datos ni versiones en uso).
+  índice de la herramienta; se informa como migración y no se hace sola.
+- **Los binarios instalados se conservan.** Una actualización no borra versiones anteriores ni
+  candidatas ya instaladas. Otros proyectos pueden seguir usando esos binarios.
 - **No hay reversión de datos.** Volver a una versión anterior del binario no deshace cambios que
   una versión posterior haya hecho en los datos de Engram o en un índice `.codegraph`. Hacé un respaldo de esos datos antes de actualizar si te importan.
 - **Engram solo con `mcp`.** Esta forma expone herramientas, pero **no** da identidad de sesión,
