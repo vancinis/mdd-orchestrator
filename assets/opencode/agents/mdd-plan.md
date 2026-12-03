@@ -27,6 +27,9 @@ The plan contains:
   they prove. Each task must fit one fresh Apply actor. Mark which tasks are independent and write
   disjoint files, so they can run in parallel. Do not add components just to make tasks parallel;
   use sequential work when the simpler solution needs it.
+  For a non-obvious implementation choice, keep the cue brief: in the task description, name the
+  chosen approach and the relevant source seam or constraint (for example, the symbol or existing
+  pattern to reuse). Leave obvious mechanics to Apply.
 - **Checks:** the exact commands Verify must run across the whole change, and which are required.
   Name a costly suite or scenario matrix once here, not in every task, unless a task's own behavior
   can only be shown with it.
