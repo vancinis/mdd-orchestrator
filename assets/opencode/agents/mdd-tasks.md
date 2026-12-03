@@ -12,6 +12,8 @@ tell it is done. Keep tests and docs with the behavior they prove.
 Each task must fit one fresh Apply actor. Split large work into coherent, dependency-ordered
 deliverables, not by file type. Mark which tasks are independent and write disjoint files, so the
 orchestrator can run them in parallel. Map every scenario and relevant decision to some task.
+For each task governed by Design, point to the relevant Design section or decision ID in the
+Design artifact rather than repeating it.
 
 Task boundaries follow the selected solution. Do not add modules, interfaces or intermediate
 states just to create disjoint ownership or parallel work; use sequential tasks when the simpler
