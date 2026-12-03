@@ -101,6 +101,53 @@ test('git ignores repository-selecting environment variables of the caller', t =
   assert.equal(found.tags.length, 1);
 });
 
+for (const operation of ['tag refresh', 'missing commit preparation']) {
+  test(`owned fetch avoids detached housekeeping: ${operation}`, t => {
+    const origin = makeOrigin(t, [{ version: '0.3.0' }]);
+    const { paths, lock } = ownedFixture(t);
+    ensureClone(paths, origin.url);
+    const repo = paths.repoPath;
+    gitIn(repo, 'config', 'fetch.unpackLimit', '1');
+    gitIn(repo, '-c', 'maintenance.auto=false', '-c', 'gc.auto=0', 'fetch', 'origin', 'refs/tags/v0.3.0:refs/tags/v0.3.0');
+    assert.equal(readdirSync(join(repo, 'objects', 'pack')).filter(name => name.endsWith('.pack')).length, 1);
+    gitIn(repo, 'config', 'maintenance.auto', 'true');
+    gitIn(repo, 'config', 'maintenance.strategy', 'none');
+    gitIn(repo, 'config', 'maintenance.gc.enabled', 'true');
+    gitIn(repo, 'config', 'gc.autoPackLimit', '1');
+    const commit = origin.release({ version: '0.4.0' });
+    assert.throws(() => gitIn(repo, 'cat-file', '-e', `${commit}^{commit}`));
+
+    const trace = join(tempDir(t), 'git-trace.jsonl');
+    const previous = process.env.GIT_TRACE2_EVENT;
+    process.env.GIT_TRACE2_EVENT = trace;
+    try {
+      if (operation === 'tag refresh') {
+        const found = discover(paths, stateFor(origin.url));
+        assert.equal(found.stale, false, found.error);
+        assert.equal(byVersion(found.tags, '0.4.0').commit, commit);
+      } else {
+        const prepared = prepareRelease(lock, eligible('0.4.0', commit));
+        const files = readTarball(prepared.tarball);
+        assert.deepEqual(JSON.parse(files.get('dist/built.json').toString()), { version: '0.4.0', marker: 'tag-0.4.0' });
+      }
+    } finally {
+      if (previous === undefined) delete process.env.GIT_TRACE2_EVENT;
+      else process.env.GIT_TRACE2_EVENT = previous;
+    }
+
+    const events = readFileSync(trace, 'utf8').trim().split('\n').map(line => JSON.parse(line));
+    const fetches = events.filter(e => e.event === 'start' && e.argv.includes(repo) && e.argv.includes('fetch'));
+    assert.equal(fetches.length, 1, 'only the app-owned fetch is traced as the root operation');
+    assert.equal(fetches[0].argv.includes('--prune'), operation === 'tag refresh');
+    const sid = fetches[0].sid;
+    const housekeeping = events.filter(e => e.event === 'child_start' && (e.sid === sid || e.sid.startsWith(`${sid}/`))
+      && (e.argv.includes('repack') || (e.argv.includes('maintenance') && e.argv.includes('--detach'))));
+    assert.deepEqual(housekeeping.map(e => e.argv), [], 'owned fetch must not start detached maintenance or repack');
+    assert.equal(gitIn(repo, 'config', '--get', 'maintenance.auto'), 'true', 'fetch does not persist the override');
+    assert.equal(gitIn(repo, 'config', '--get', 'gc.autoPackLimit'), '1');
+  });
+}
+
 test('S36 offline: stale data is disclosed; aliases refuse; recorded exact versions proceed; unrecorded ones do not', t => {
   const origin = makeOrigin(t, [{ version: '0.2.0' }, { version: '0.3.0' }, { version: '0.4.0-preview.1' }]);
   const { paths } = ownedFixture(t);
