@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { changeProfile, runConfigUI } from '../dist/config-ui.js';
+import { createIntegrationsSession } from '../dist/integrations-ui.js';
 import { defaultSettings, loadSettings, saveSettings, MODEL_ROLES } from '../dist/settings.js';
 
 const cli = fileURLToPath(new URL('../dist/cli.js', import.meta.url));
@@ -408,7 +409,9 @@ function fakeEngine(root, { managed = false, applyImpl } = {}) {
         toolStatus('codegraph', 'CodeGraph', 'absent'),
       ], platform: 'win32-x64', blockers: [], notes: [], limits: 'Límites del test.', digests: {} };
     },
-    lookupOffer: async (tool, deps) => { calls.lookup.push([tool, deps.cwd]); return { offer: { kind: 'update', tool, release: { version: '2.0.0' }, digests: {} } }; },
+    lookupOffer: async (tool, deps) => { calls.lookup.push([tool, deps.cwd]); return { offer: {
+      kind: 'update', tool, release: { version: '2.0.0' }, digests: {}, target: { file: join(root, 'opencode.json'), name: tool }, fromVersion: '1.0.0',
+    } }; },
     reviewOf: action => { calls.review.push(action.kind); return { tool: action.tool, kind: action.kind, version: action.release?.version, destination: action.target?.root, notes: ['nota de revisión'] }; },
     apply: async actions => {
       calls.apply.push({ actions, settingsExistedAtApply: existsSync(join(root, 'mdd.config.json')) });
@@ -527,17 +530,107 @@ test('CodeGraph init is a separate exact-root selection, refused targets are not
   assert.deepEqual(calls.review, ['install', 'init']);
 });
 
-test('init is reviewed against the explicitly queued CodeGraph install, and changing that selection drops it', async t => {
+test('fresh integration offers preserve single-action selection, replacement and removal', async t => {
+  const root = fixture(t);
+  const { engine, calls } = fakeEngine(root);
+  const external = { kind: 'register-external', tool: 'engram', executable: join(root, 'engram'), digests: {} };
+  let alternative = external;
+  const inspect = engine.inspect;
+  engine.inspect = () => { const snapshot = inspect(); snapshot.tools[1].offers = structuredClone([installEngram, alternative]); return snapshot; };
+  const reviewed = [];
+  const review = engine.reviewOf;
+  engine.reviewOf = action => { reviewed.push(action); return review(action); };
+  const session = createIntegrationsSession({ engine, deps: { cwd: root } });
+  const browse = async (...lines) => {
+    const run = scripted(lines);
+    await session.browse(run.io);
+    return run.output.join('');
+  };
+  const first = await browse('o1', 'volver');
+  assert.match(first, /\[ \] Instalar Engram 1\.2\.3/);
+  assert.match(first, /\[ \] Registrar ejecutable externo Engram/);
+  const revisit = await browse('o1', 'volver');
+  assert.match(revisit, /\[x\] Instalar Engram 1\.2\.3/);
+  assert.equal(session.pending(), false);
+  await browse('o1', 'volver');
+  const replaced = await browse('o2', 'volver');
+  assert.match(replaced, /\[x\] Registrar ejecutable externo Engram/);
+  alternative = { ...external, executable: join(root, 'other-engram') };
+  const changedPath = await browse('volver');
+  assert.match(changedPath, /\[ \] Registrar ejecutable externo Engram/);
+  assert.match(changedPath, /\[x\] Registrar ejecutable externo Engram\s+Quitar selección anterior/);
+  assert.equal(await session.review(scripted(['2']).io), 'apply');
+  await session.apply(scripted([]).io);
+  assert.deepEqual(reviewed, [external]);
+  assert.deepEqual(calls.apply[0].actions, [external]);
+});
+
+test('queued lookup remains removable and does not approve fresh update evidence', async t => {
+  const root = fixture(t);
+  const { engine, calls } = fakeEngine(root, { managed: true });
+  const lookup = engine.lookupOffer;
+  let original;
+  engine.lookupOffer = async (...args) => {
+    const result = await lookup(...args);
+    original = result.offer;
+    return result;
+  };
+  const inspect = engine.inspect;
+  let fresh;
+  engine.inspect = () => {
+    const snapshot = inspect();
+    if (fresh) snapshot.tools[1].offers = [fresh];
+    return snapshot;
+  };
+  let reviewed;
+  const review = engine.reviewOf;
+  engine.reviewOf = action => { reviewed = action; return review(action); };
+  const session = createIntegrationsSession({ engine, deps: { cwd: root } });
+  await session.browse(scripted(['buscar', '1', '2', 'o1', 'volver']).io);
+  const noOffer = scripted(['volver']);
+  await session.browse(noOffer.io);
+  assert.match(noOffer.output.join(''), /\[x\] Actualizar Engram 2\.0\.0/);
+  fresh = structuredClone(original);
+  const identical = scripted(['volver']);
+  await session.browse(identical.io);
+  assert.equal((identical.output.join('').match(/\[x\] Actualizar Engram 2\.0\.0/g) ?? []).length, 1);
+  assert.doesNotMatch(identical.output.join(''), /\[ \] Actualizar Engram|Quitar selección anterior/);
+  for (const change of [
+    { target: { file: original.target.file, name: 'alias' } },
+    { target: { ...original.target, file: join(root, 'other.json') } },
+    { fromVersion: '1.1.0' },
+    { digests: { global: 'changed' } },
+    { release: { ...original.release, sha256: 'different' } },
+  ]) {
+    fresh = { ...structuredClone(original), ...change };
+    const revisit = scripted(['volver']);
+    await session.browse(revisit.io);
+    assert.match(revisit.output.join(''), /\[ \] Actualizar Engram 2\.0\.0/);
+    assert.match(revisit.output.join(''), /\[x\] Actualizar Engram 2\.0\.0/);
+  }
+  assert.equal(await session.review(scripted(['1']).io), 'back');
+  assert.equal(reviewed, original);
+  assert.deepEqual(calls.apply, []);
+  fresh = undefined;
+  await session.browse(scripted(['o1', 'volver']).io);
+  assert.equal(session.pending(), false);
+  assert.equal(calls.lookup.length, 1);
+});
+
+test('init survives other tools but not fresh CodeGraph removal or replacement', async t => {
   const root = fixture(t);
   const { engine, calls } = fakeEngine(root);
   const installCodegraph = { kind: 'install', tool: 'codegraph', release: { version: '9.9.9' }, digests: {} };
   const inspect = engine.inspect;
-  engine.inspect = () => { const snapshot = inspect(); snapshot.tools[2].offers = [installCodegraph]; return snapshot; };
-  const script = scripted([INTEGRATIONS, 'o2', 'init', '', 'o2', 'volver', CANCEL]);
-  assert.equal(await runConfigUI(root, script.io, { ...noCatalog, integrations: { engine, deps: { cwd: root } } }), 'cancelled');
-  assert.equal(calls.queued[0], installCodegraph, 'the exact queued dependency is passed, never an implicit selection');
-  assert.match(script.output.join(''), /Se quit. la inicializaci.n en cola/);
-  assert.deepEqual(calls.apply, []);
+  const external = { kind: 'register-external', tool: 'codegraph', executable: join(root, 'codegraph'), digests: {} };
+  engine.inspect = () => { const snapshot = inspect(); snapshot.tools[2].offers = structuredClone([installCodegraph, external]); return snapshot; };
+  const script = scripted([INTEGRATIONS, 'o2', 'init', '', 'o0', 'volver', SAVE, '1',
+    INTEGRATIONS, 'o2', 'o2', 'init', '', 'o3', 'volver', SAVE, '2']);
+  assert.equal(await runConfigUI(root, script.io, { ...noCatalog, integrations: { engine, deps: { cwd: root } } }), 'saved');
+  assert.deepEqual(calls.queued, [installCodegraph, installCodegraph]);
+  assert.equal((script.output.join('').match(/Se quit. la inicializaci.n en cola/g) ?? []).length, 2);
+  assert.deepEqual(calls.review, ['install', 'init', 'configure', 'configure', 'register-external']);
+  assert.deepEqual(calls.apply[0].actions, [configureContext7, external]);
 });
 
 test('queueing an install alone never adds an init action', async t => {

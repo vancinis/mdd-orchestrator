@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { ValidationError } from './validation.js';
 import { ask, choose, heading, note, rows } from './tui.js';
 import type { Choice, ConfigIO } from './tui.js';
@@ -133,7 +134,7 @@ export function createIntegrationsSession(options: IntegrationsOptions = {}): In
     const key = keyOf(action);
     // The queued init was reviewed against a specific CodeGraph launcher; changing it invalidates that approval.
     if (action.tool === 'codegraph' && queue.delete('init')) io.write(note('Se quitó la inicialización en cola: dependía de la selección anterior de CodeGraph. Volvé a ponerla en cola.'));
-    if (queue.has(key) && queue.get(key) === action) { queue.delete(key); io.write(note(`Quitado de la cola: ${describe(action)}.`)); }
+    if (isDeepStrictEqual(queue.get(key), action)) { queue.delete(key); io.write(note(`Quitado de la cola: ${describe(action)}.`)); }
     else { queue.set(key, action); io.write(note(`En cola: ${describe(action)}. Todavía no se hizo nada.`)); }
   };
 
@@ -175,12 +176,18 @@ export function createIntegrationsSession(options: IntegrationsOptions = {}): In
       const found = new Map<string, IntegrationAction>();
       for (;;) {
         io.write(statusView(snapshot, [...queue.values()]));
-        const offers = new Map<string, IntegrationAction>();
-        for (const tool of snapshot.tools) for (const offer of tool.offers) offers.set(keyOf(offer), offer);
-        for (const [key, offer] of found) offers.set(key, offer);
-        const list = [...offers.values()];
+        const offers = [...snapshot.tools.flatMap(tool => tool.offers), ...found.values()];
+        const current = offers.filter((offer, index) => offers.findIndex(other => isDeepStrictEqual(other, offer)) === index);
+        // Keep a reviewed action removable even if its lookup or evidence is no longer in the current offers.
+        const queuedOnly = [...queue.values()].filter(action => action.kind !== 'init'
+          && !current.some(offer => isDeepStrictEqual(offer, action)));
+        const list = [...current, ...queuedOnly];
         const pick = await choose(io, 'Integraciones', [
-          ...list.map((offer, index) => ({ value: `o${index}`, label: `${queue.get(keyOf(offer)) === offer ? '[x]' : '[ ]'} ${describe(offer)}`, hint: 'Poner en cola o quitar' })),
+          ...list.map((offer, index) => ({
+            value: `o${index}`,
+            label: `${isDeepStrictEqual(queue.get(keyOf(offer)), offer) ? '[x]' : '[ ]'} ${describe(offer)}`,
+            hint: index < current.length ? 'Poner en cola o quitar' : 'Quitar selección anterior',
+          })),
           { value: 'buscar', label: 'Buscar versión más nueva', hint: 'Consulta opcional a GitHub' },
           { value: 'probar', label: 'Comprobar conexión', hint: 'Opcional; puede iniciar OpenCode' },
           { value: 'init', label: 'Inicializar índice de CodeGraph', hint: 'Selección aparte, raíz exacta' },
