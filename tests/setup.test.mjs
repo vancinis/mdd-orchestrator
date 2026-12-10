@@ -113,6 +113,19 @@ test('installed run guidance carries checkpoints, iteration layout and record-re
   assert.doesNotMatch(readAgent('mdd-verify'), /runs\/<id>\/probes\//);
 });
 
+test('installed Now guidance anchors priority changes to observable acceptance', t => {
+  const root = fixture(t);
+  initProject(root);
+  const coordinator = fs.readFileSync(join(root, 'agents/mdd-orchestrator.md'), 'utf8')
+    .replace(/\s+/g, ' ');
+  assert.match(coordinator, /On medium or high, when priorities change or a blocker changes the next action, put one `Evidence target` line next to `Next`/);
+  assert.match(coordinator, /unmet approved scenario or requirement and the observable check the next action would enable/);
+  assert.match(coordinator, /Use that check to choose the next action, not to justify a queued task/);
+  assert.match(coordinator, /Keep preparatory work only if it is a concrete prerequisite for the check/);
+  assert.match(coordinator, /If no authorized action advances acceptance, record the blocker, owner and missing evidence/);
+  assert.match(coordinator, /Do not add a line for routine handoffs/);
+});
+
 test('installed Apply preserves bounded integration and evidence guidance', t => {
   const root = fixture(t);
   initProject(root);

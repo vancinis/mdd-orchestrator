@@ -154,6 +154,12 @@ verificado. Para retomar, empezá por el encabezado y esa sección, no por el hi
 ejecución es anterior y no tiene `## Now`, siguen sirviendo sus secciones y su registro, sin migrar
 el archivo ni mover artefactos.
 
+En `medium` y `high`, si cambia la prioridad o un bloqueo obliga a cambiar el próximo paso,
+agregá junto a `Next` una sola línea `Evidence target`: el escenario aprobado pendiente y la
+prueba observable que ese paso permitiría ejecutar. Usala para elegir la tarea, no para justificar
+una ya agendada. Si ninguna acción autorizada acerca esa prueba, dejá registrado el bloqueo,
+quién puede resolverlo y qué evidencia falta. Los traspasos rutinarios no agregan esa línea.
+
 | Qué se guarda | Dónde |
 |---|---|
 | Artefactos de la primera iteración (`I1`) | En la raíz de `.mdd/runs/<id>/`. |
