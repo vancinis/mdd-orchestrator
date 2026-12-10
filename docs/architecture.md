@@ -221,6 +221,66 @@ ejecución, y antes de proponer una conversación nueva. Si el archivo local fal
 retoma desde la copia de Engram de este proyecto; si existe, el local manda. Sin Engram el trabajo
 continúa y la brecha queda en los límites.
 
+### Copia local en Engram (piloto optativo)
+
+MCP sigue siendo la vía predeterminada. Solo si elegís el piloto para una ejecución concreta,
+el script del checkout lee el archivo desde disco y devuelve un recibo verificado, sin pasar
+el cuerpo por la entrada ni la salida de la herramienta del asistente. No guarda el prompt.
+
+Antes de usarlo, confirmá un checkout y un ejecutable de confianza (`engram --version` debe
+mostrar `engram 3.7.2`), un almacén local sano, privado, ya inicializado y compatible, y su
+proyecto canónico. Solo puede haber un escritor para ese proyecto y tema (`mdd/run/<id>`):
+no alternes con MCP ni con clientes anteriores. El piloto no se activa por disponibilidad
+del script, no migra el almacén ni instala o inicia servicios.
+
+Desde el espacio de trabajo de confianza que contiene `.mdd/runs`, asigná `MIRROR` a la ruta
+absoluta del `scripts/run-mirror.mjs` del checkout, `RUN_ID` al ID conocido, `DATA_DIR` a la
+ruta absoluta normalizada del almacén (sin barra final) y `PROJECT` al proyecto canónico.
+
+```sh
+node "$MIRROR" save "$RUN_ID" --data-dir "$DATA_DIR" --project "$PROJECT"
+node "$MIRROR" inspect "$RUN_ID" --data-dir "$DATA_DIR" --project "$PROJECT"
+```
+
+| Resultado | Qué significa |
+|---|---|
+| `saved` / `unchanged` | Copia v1 verificada byte a byte; si ya era idéntica, no vuelve a escribir. |
+| `local-exists` | El archivo local manda. `inspect` no consulta el almacén. |
+| `inspected` | Si falta el archivo, informa ID de observación, formato, tamaño, SHA-256, estado y fecha (`updated`, que puede faltar), no `## Now` ni el registro. |
+| `not verified; store may have changed` | La copia no se verificó y el almacén pudo cambiar. Contrastá el estado en el mismo almacén antes de guardar otra vez; no sobrescribas ni reintentes por MCP. |
+
+Si pedís comparar porque la copia local está desactualizada, ejecutá:
+
+```sh
+node "$MIRROR" inspect "$RUN_ID" --data-dir "$DATA_DIR" --project "$PROJECT" --compare
+```
+
+`--compare` requiere el archivo local y agrega sus metadatos al recibo, sin escribir. Para
+recuperar, revisá el punto donde se detuvo la ejecución con evidencia ya autorizada o con
+una recuperación confirmada a un área temporal. Si no se conoce, declaralo antes de pedir
+confirmación. Una vez confirmada la recuperación, asigná `OBS_ID` y `SHA256` a `observationId`
+y `sha256` del respaldo inspeccionado, no al hash local:
+
+```sh
+node "$MIRROR" recover "$RUN_ID" --data-dir "$DATA_DIR" --project "$PROJECT" --confirm "$OBS_ID" "$SHA256"
+```
+
+`recover` verifica ambos valores contra la observación actual y solo crea un archivo que no
+existe. Si el archivo local está desactualizado, ejecutá el comando desde un espacio temporal
+vacío y de confianza donde hayas preparado `.mdd/runs`. Revisá allí el punto de parada y,
+para elegir entre copias, ambas fechas y las últimas líneas del registro; indicá lo que no
+se pudo verificar. Reemplazar el archivo real requiere otra confirmación y una acción
+nativa aparte. Registrá la restauración efectiva y los artefactos faltantes; no se copian
+artefactos.
+
+La recuperación de respaldos históricos en texto plano sigue disponible: devuelve lo que
+quedó almacenado, no reconstruye espacios perdidos. El formato v1 preserva los bytes UTF-8
+exactos hasta 16 KiB; si el formato es desconocido o está dañado, el piloto rechaza la
+operación. Los clientes que solo leen texto plano deben rechazar el formato enmarcado, no
+restaurarlo ni sustituirlo por texto plano. Usá solo ejecuciones no sensibles aprobadas
+para respaldo: el cuerpo puede ser visible en los argumentos del proceso local de Engram.
+El rechazo de marcas privadas no es un detector de secretos ni debe eludirse.
+
 ## Auditoría de contexto
 
 Desde el checkout podés auditar, en solo lectura, el historial de SQLite o los mensajes
@@ -269,6 +329,27 @@ Para una comparación futura con `live`, ejecutá la misma tarea con y sin la gu
 separadas y registrá las versiones, el modelo, la selección de sesiones y la cobertura.
 Compará los picos por separado de los tamaños; un pico histórico no es por sí solo un
 contrafactual. La guía no impone un límite en tiempo de ejecución.
+
+### Medición del piloto de Engram
+
+Dos pares en orden alternado (A→B y B→A), con el mismo modelo y ocho hitos por sesión,
+produjeron **32 guardados exactos verificados y cuatro sesiones completas**. Ambas variantes
+usaron el mismo transporte local a Engram 3.7.2 y la misma verificación. A expuso el archivo
+sintético completo una sola vez por guardado, en el resultado de la herramienta; B expuso
+solo el mismo recibo. El crecimiento es el pico del último turno menos el del primero.
+
+| Métrica por sesión (media) | A | B |
+|---|---:|---:|
+| Pico de tokens de un paso | 47.120,5 | 24.879 |
+| Crecimiento del pico en tokens | 22.334,5 | 2.148 |
+| Entradas de herramientas (unidades UTF-16) | 1.112 | 1.112 |
+| Resultados de herramientas (unidades UTF-16) | 93.202 | 2.358 |
+| Llamadas de shell / pasos | 8 / 16 | 8 / 16 |
+| Tiempo de pared (s) | 50,8 | 55,5 |
+
+La comparación mide una exposición del archivo, no que el modelo lo vuelva a pegar, ni el
+transporte MCP de producción. No estima costos, no demuestra una mejora de latencia ni
+permite extrapolar el ahorro de contexto a otros usos.
 
 ## Cómo extender MDD
 

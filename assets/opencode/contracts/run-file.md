@@ -172,24 +172,59 @@ updated: 2026-11-02
   again, write `local` and say tracked files stay tracked until the user runs
   `git rm -r --cached .mdd` (only on request). Never stage or commit unless asked. `lessons.md`
   stays local. Log the switch in the active run, if any.
-- **Engram mirror.** Only the orchestrator mirrors (Engram `mem_save` or equivalent), at milestones:
+- **Engram mirror.** Only the orchestrator mirrors, at milestones:
   after each recorded actor result, at iteration/run close, and before proposing a new
   conversation. One save covers coincident milestones; other log edits do not trigger saves.
   Title `MDD run <id>`, `topic_key` `mdd/run/<id>`, scope
-  project, type `decision`, the run file verbatim as content. Omit `project` (the session's
-  applies) and do not capture the prompt. Artifacts are not mirrored.
-- **Restore.** The local file wins: when it exists, read Engram only if the user says the local
+  project, type `decision`. By default use MCP `mem_save` with the run file verbatim as content,
+  not artifacts. Omit `project` (the session's applies) and disable prompt capture.
+- **Checkout pilot, explicit opt-in only.** For a known run, use the trusted checkout's
+  `scripts/run-mirror.mjs` only when the user has selected the pilot and identified the absolute,
+  private, healthy, already-compatible local data directory and canonical project. Require a
+  trusted Engram 3.7.2 executable and a single writer for that project/topic; do not infer the
+  destination or adopt the pilot from script presence, an MCP failure, or a discovered frame.
+  Never mix transports or legacy clients on the topic. From the trusted run workspace use
+  `node <trusted-script> save <id> --data-dir <absolute-dir> --project <canonical-project>`.
+  Pass only the path-bearing invocation, never the run body, and use the verified `saved` or
+  `unchanged` receipt; the helper does not capture prompts. It stores a checked v1 frame, not
+  encrypted content. Use only non-sensitive runs approved for backup: the Engram child argv can
+  be locally observable. The helper refuses private markers, invalid inputs and runs above 16 KiB;
+  never bypass those refusals by stripping markers, encoding, chunking or switching transport.
+- **Default MCP restore.** The local file wins: when it exists, read Engram only if the user says the local
   copy is stale, then show both `updated` dates and last log lines and let them choose. When it
   is missing, search (`mem_search`, "MDD run" plus slug words) and fetch the content by id.
-  Restore only a 0.2 run file (front matter `id`, `status`, `level`, `mode`) of this project.
-  Show where it stopped; after the user confirms, write it with the native write tool, log
-  "restored from Engram (observation <id>)" and list missing artifacts under Limits. If no copy
-  exists, offer a new run.
+  Restore only a plain 0.2 run file (front matter `id`, `status`, `level`, `mode`) of this project.
+  A legacy/plain client must refuse framed observations, including unknown frame versions;
+  do not restore them as Markdown or overwrite a known framed topic with a plain save.
+  Show where it stopped; after the user confirms, write the verbatim copy with the native
+  write tool, then log "restored from Engram (observation <id>)" and list missing artifacts
+  under Limits. If no copy exists, offer a new run.
+- **Pilot restore.** With the same trusted script and destination, replace `save` by `inspect`.
+  If the local path exists, default inspect returns `local-exists` without consulting storage.
+  Only on an explicit stale-local request append `--compare`; it requires an existing valid
+  local run and reports local and backup byte counts, digests, run statuses and update dates.
+  Inspect validates the canonical observation and reports its ID, format and metadata, not
+  `## Now` or Log. Plain backups recover as stored; v1 restores exact checked bytes. Invalid,
+  ambiguous, corrupt or unsupported records are not restored or overwritten.
+  Disclose the candidate, differences and known stop state; use authorized existing evidence
+  or read the stop state from a confirmed scratch recovery. If not yet known, say so before
+  asking to materialize in scratch, rather than treating metadata as a stop point. Show both
+  update dates and last log lines for a stale-local choice, noting any unavailable evidence.
+  With explicit confirmation, use `recover` in place of `inspect` (without `--compare`), with
+  `--confirm <observation-id> <sha256>` from inspect. It rechecks both and writes only a missing
+  local file. If local is stale, recover into a trusted empty scratch workspace with `.mdd/runs`
+  prepared, using the absolute trusted script path; replacing the actual local file is a separate
+  native write after disclosing the stop state and obtaining explicit confirmation to replace.
+  Scratch preview is also available when the local file is missing and stop evidence is unavailable;
+  confirm the actual restore separately after preview. Only after the actual restore, log
+  "restored from Engram (observation <id>)" and list missing artifacts under Limits.
 - **Finding the memory tools.** Hosts may expose Engram directly (`mem_save`, `engram_mem_save`)
   or only through Code Mode: then call `execute` with `search('engram mem_save')` and use the
   returned path (such as `tools.engram.mem_save`). Look once per conversation, before the first
   mirror or restore; a missing name in your direct tool list does not mean Engram is unavailable.
 - Work continues when the memory tools are unavailable (not found by the lookup above) or any
   memory call fails (save, search or fetch): one line under Limits, tell the user once, retry at
-  the next mirror point, and update or remove that Limits line when a later save succeeds. Never
-  install or start Engram.
+  the next mirror point on the selected transport when safe, and update or remove that Limits line
+  when a later save succeeds. A pilot `not verified; store may have changed` is an uncertain write:
+  reconcile through the selected store before any further save; do not clobber or retry over
+  another transport. Never install or start Engram.
