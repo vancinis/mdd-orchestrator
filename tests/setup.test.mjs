@@ -230,6 +230,21 @@ test('installed coordinator and Apply keep Apply inside its edit surface', t => 
   }
 });
 
+test('installed agents deliver task-specific implementation guidance', t => {
+  const root = fixture(t);
+  initProject(root);
+  const installed = name => fs.readFileSync(join(root, `agents/mdd-${name}.md`), 'utf8').replace(/\s+/g, ' ');
+
+  assert.match(installed('plan'), /in the task description, name the chosen approach and the relevant source seam or constraint/);
+  assert.match(installed('plan'), /Leave obvious mechanics to Apply/);
+  assert.match(installed('tasks'), /point to the relevant Design section or decision ID in the Design artifact rather than repeating it/);
+  assert.match(installed('orchestrator'), /For medium Apply, point to the assigned Plan task and its implementation cue, if any/);
+  assert.match(installed('orchestrator'), /For high Apply, point to the assigned Tasks entry and pass its selected Design section or decision ID with the artifact path, not the Design prose/);
+  assert.match(installed('apply'), /On medium and high, check the assigned implementation cue or Design references against current sources/);
+  assert.match(installed('apply'), /adapt discretionary details within scope without seeking approval/);
+  assert.match(installed('apply'), /material contradiction.*?report the conflict and evidence using the existing `blocked` or `failed` outcome/);
+});
+
 // Checks delivery of the guidance into installed agents only, not agent compliance or speed.
 test('installed guidance builds tests at the cheapest faithful layer and reuses unchanged evidence', t => {
   const root = fixture(t);

@@ -14,6 +14,12 @@ integration points and check commands; do not repeat the repository survey. Conf
 facts against current sources, especially dependencies changed since exploration. Investigate only
 missing or stale context. Explore is not a prerequisite for a small task without an artifact.
 
+On medium and high, check the assigned implementation cue or Design references against current
+sources. Follow the applicable decisions and adapt discretionary details within scope without
+seeking approval. If a material contradiction prevents meeting a requirement, honoring a decision
+or staying within the assigned edit surface, report the conflict and evidence using the existing
+`blocked` or `failed` outcome as appropriate; do not silently override it.
+
 Identify the applicable repository instructions and checks from the supplied evidence or a bounded
 read of project scripts and CI configuration. Discover the project's tools; do not assume a
 language, framework or directory layout.
