@@ -113,6 +113,14 @@ updated: 2026-11-02
 - Maintain Acceptance, Plan, Decisions, Verification and Limits in place. Keep stable R/S/D/T
   IDs; append new IDs and mark replacements `(superseded by <ID>, I<n>)`. Log one linked line
   per entry, prefixed with the iteration, about 200 characters (not a cap).
+- On an existing standard run, select the front matter and complete `## Now` first (workflow
+  Resume). For other information or edits, query exact headings or stable row IDs in the run file
+  first, returning only line numbers or counts when enough. For example, locate `## Verification`
+  and its next heading before reading just the matching row and any context the edit needs.
+  Use an existing source-side selector or native search plus range reads; do not load the whole
+  file into the conversation and then filter it. Apply a targeted native patch and preserve
+  unrelated bytes. This limits routine reads and writes, not the complete checkpoint or
+  the verbatim mirror and restore under Persistence.
 - Start with I1; only one current iteration, including parallel actors. At opening allocate
   the next number (never reused), quote the change under Request as `I<n>:`, record scope,
   folder and next action, and mark affected evidence stale in Now/Verification.

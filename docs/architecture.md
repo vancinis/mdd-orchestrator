@@ -150,9 +150,38 @@ actor escribe solo su propio artefacto. Formato completo en
 [`contracts/run-file.md`](../assets/opencode/contracts/run-file.md).
 
 `## Now` se reescribe en cada paso con la fase, iteración, próximo paso, bloqueos y último estado
-verificado. Para retomar, empezá por el encabezado y esa sección, no por el historial. Si la
-ejecución es anterior y no tiene `## Now`, siguen sirviendo sus secciones y su registro, sin migrar
-el archivo ni mover artefactos.
+verificado. Para retomar, incluso después de compactar, el orquestador selecciona desde el disco
+solo los metadatos iniciales y `## Now` completo, hasta el siguiente título del mismo nivel o el
+fin del archivo. Si la herramienta limita la salida, lee los rangos faltantes o informa que el
+punto de control no está disponible; no usa un fragmento como si fuera el punto de control completo.
+
+### Selector local (piloto)
+
+Desde la raíz de este checkout de confianza, sin instalar nada:
+
+```sh
+node scripts/run-select.mjs 20261209-run-selector-ab
+node scripts/run-select.mjs 20261209-run-selector-ab --locate 'Verification'
+```
+
+Reemplazá el ID por el de una ejecución conocida. El primer comando devuelve solo los metadatos
+iniciales y `## Now` completos. El segundo devuelve `INICIO FIN`: líneas inclusivas, numeradas
+desde 1, para una lectura nativa. El título distingue mayúsculas y minúsculas. Ninguno edita
+archivos ni requiere una herramienta del plugin.
+
+Si no hay una copia de confianza, el comando falla o la salida llega incompleta, usá la búsqueda
+nativa por título exacto y leé solo los rangos necesarios. El selector rechaza entradas de más
+de 4 MiB o puntos de control de más de 32.000 unidades UTF-16 en vez de recortarlos. Medir dos
+pares de sesiones sintéticas no alcanza para extrapolar el impacto sobre el contexto a otros usos.
+
+### Consulta y edición
+
+Para consultar o editar otra sección, primero ubica sus límites o la fila por su identificador.
+Por ejemplo, para actualizar `## Verification`, lee solo la fila y el contexto necesario para
+aplicar un parche puntual. No lee el archivo entero para retomar, resumir ni editar una ejecución
+estándar. Si el estado falta o está desactualizado, lo recupera de secciones o informes pertinentes
+e indica lo que no pudo confirmar. En ejecuciones anteriores sin `## Now`, usa las secciones y
+el registro sin migrar el archivo ni mover artefactos.
 
 | Qué se guarda | Dónde |
 |---|---|

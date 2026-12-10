@@ -106,6 +106,20 @@ test('installed run guidance carries checkpoints, iteration layout and record-re
     '## Now', 'history.md', 'i<n>-<slug>/', 'evidence/', 'MDD context notice',
     'same actor session', 'at milestones', 'without adding Now', 'last run file you write', 'then rewrite Now',
   ]) assert.ok(orchestrator.includes(anchor), anchor);
+  const resume = orchestrator.split('**Resume.**')[1]?.split('**Context notice.**')[0] ?? '';
+  for (const rule of [
+    /extract only its front matter and complete\s+`## Now` \(through the line before the next peer heading or EOF\)/,
+    /return both in one bounded result, or look up heading boundaries\s+and read just the selected ranges/,
+    /Do not use a plain whole-file read to recover, summarize or edit a standard run, even after a preview/,
+    /retrieve the remaining ranges before proceeding or report the checkpoint unavailable/,
+    /Recover missing or stale state from authoritative sections\/reports or narrow follow-up/,
+    /After compaction apply the same bounded reread from disk/,
+  ]) assert.ok(rule.test(resume), `Resume rule: ${rule}`);
+  assert.ok(/exact headings or stable row IDs[\s\S]*?line numbers or counts[\s\S]*?targeted native patch/.test(orchestrator),
+    'Locate amendment boundaries before patching');
+  assert.match(orchestrator, /the run file verbatim as content/);
+  assert.match(orchestrator, /write the verbatim copy with the native\s+write tool/);
+  assert.match(orchestrator, /rerun the cheapest reported check in Record[\s\S]*?same command and working directory[\s\S]*?On a mismatch in exit code, result or counts, handle the report as `failed`/);
   for (const name of ['explore', 'risk', 'propose', 'plan', 'spec', 'design', 'tasks', 'apply', 'verify']) {
     assert.match(readAgent(`mdd-${name}`), /^## Record$/m, name);
   }
