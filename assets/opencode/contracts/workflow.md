@@ -59,7 +59,11 @@ Call the native subagent tool in the foreground with the actor, short descriptio
 - the exact `SKILL.md` paths this actor loads (omitted when none).
 
 Keep prompts short: the actor reads the files itself. Actors return a short report (actor
-contract); the full artifact is on disk.
+contract); the full artifact is on disk. Reference evidence by path or child session rather
+than pasting it. For routine successful probes, request disposition, counts, checked scope/state
+and an evidence pointer, not a transcript. Run a cheap check locally when delegation adds no
+value. Bound output at the source (runner summaries, output-file options, scoped queries or
+reads); summarizing a full dump after receiving it does not reduce the handoff.
 
 **Skills.** Sources: skills the user names, project indexes (`AGENTS.md` skill tables,
 `.atl/skill-registry.md`) and skills the host has installed. Match each by its trigger against
@@ -87,12 +91,14 @@ After each actor:
 2. Spot check Apply/Verify passes based on executions (other actors only if they claim executions):
    rerun the cheapest reported check in Record that tests the claim, using the
    same command and working directory (one rerun per parallel batch). Record it under
-   Verification. On a mismatch in exit code, result or counts, handle the report as `failed`:
-   record both, then redispatch Apply (step 1) or route the Verify gap (section 7); do not swap
-   in another check until the difference is explained. If you cannot run it, record "not run" and
-   why; that is no match.
+   Verification. On a mismatch in exit code, result or counts, handle the report as `failed` and
+   record both results. To inform recovery, inspect the first relevant diagnostic or a focused
+   evidence slice locally; widen only as needed. Redispatch Apply (step 1) or route the Verify
+   gap (section 7); do not swap in another check until the difference is explained. If you
+   cannot run it, record "not run" and why; that is no match.
 3. Apply Record deltas (tasks, acceptance, decisions, checks and gaps), refresh `## Now`, and add
-   one log line. Do not open artifacts to record, summarize or spot-check.
+   one log line with targeted edits (run-file Rules). Do not open artifacts for routine recording,
+   summarization or spot checks; follow a specific evidence pointer when investigating a gap.
 4. Mirror the recorded result at the run-file Persistence milestone.
 5. Explain the result (section 6) and continue the same turn without waiting for acknowledgement:
    take the next action or ask the interactive question (section 5). If closing without another
@@ -234,20 +240,32 @@ and pass it as a file (`gh pr create --body-file <file>`, `git commit -F <file>`
 - Closing never authorizes commit, push, PR, a security review or Judgment Day. Those need their
   own explicit request.
 
-**Resume.** List `.mdd/runs/*.md`, read recent front matter and the matching run's `## Now`
-for the next action and inputs, not Log/history. Recover incomplete Now from authoritative
-sections/reports or narrow follow-up; expose unknowns and recovery. For legacy runs resume from
-sections and log without adding Now or moving files. Read mirrors only as Persistence says.
-Tell the user where it stopped and continue after confirmation. After compaction reread front
-matter and Now from disk (legacy fallback above), then rewrite Now; only a fresh run-file write
-lets the plugin find the run again.
+**Resume.** If the run is not already identified, list `.mdd/runs/*.md` and inspect only
+candidate front matter to find it. For a standard run, extract only its front matter and complete
+`## Now` (through the line before the next peer heading or EOF) from disk for the next action and
+inputs. Select at the source: return both in one bounded result, or look up heading boundaries
+and read just the selected ranges. When a trusted checkout copy is known to be available, prefer
+`node scripts/run-select.mjs <id>` from the project root; `--locate 'Verification'` returns only
+inclusive line bounds for a native range read. A matching filename does not establish trust. If
+unavailable, untrusted or unsuccessful, use native exact-heading/range selection.
+Never treat a prefix as the checkpoint: if a tool limits the
+result, retrieve the remaining ranges before proceeding or report the checkpoint unavailable.
+Do not use a plain whole-file read to recover, summarize or edit a standard run, even after a preview.
+Open other sections or linked evidence only for a concrete need, using run-file Rules for lookup.
+
+Recover missing or stale state from authoritative sections/reports or narrow follow-up; expose
+unknowns and recovery. For legacy runs resume from sections and log without adding Now or moving
+files. Read mirrors only as Persistence says. Tell the user where it stopped and continue after
+confirmation. After compaction apply the same bounded reread from disk (legacy fallback above),
+then rewrite Now; only a fresh run-file write lets the plugin find the run again.
 
 **Context notice.** On `MDD context notice`, finish the bounded step; record in-flight
 actor session/state without cancelling or duplicating work. Refresh Now, attempt the mirror and
 propose a new conversation: `Seguí con la ejecución <id>: <next step>`. Without an active run,
-propose it with a two-line work/next-step summary. Don't propose switching for other reasons unless
-asked. When changing runs in this conversation, refresh the continuing run's Now first and make
-it the last run file you write; this helps association but does not guarantee it.
+propose it with a two-line work/next-step summary. For a separate run expected to be long,
+recommend a fresh conversation, but do not require it or switch automatically. Otherwise don't
+propose switching unless asked. When changing runs in this conversation, refresh the continuing
+run's Now first and make it the last run file you write; this helps association but does not guarantee it.
 
 ## 8. Standalone features
 

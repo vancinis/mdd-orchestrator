@@ -54,6 +54,10 @@ Accents, dashes and box-drawing characters then break without failing any test.
   that the behavior is right; an unknown stays an unknown.
 - Distinguish what you observed from what you infer. Cite paths with symbols or line ranges.
 - An honest `failed` is worth more than an invented `passed`.
+- For routine success, return disposition, counts, checked scope/state and an evidence pointer
+  in the short report, retaining all required Record fields. Keep raw logs in evidence or the
+  child session; limit output before it enters the parent. For failures, surface the relevant
+  diagnostic or a focused slice and reference the rest.
 
 ## Artifact
 

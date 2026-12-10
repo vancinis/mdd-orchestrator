@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -69,6 +69,11 @@ const messages = [
   seed('boundary', 120, [], { time: cutoff });
   seed('later', 40, [], { time: cutoff + 2 });
   seed('broken', 2, [['user', '{broken'], ['user', { text: output }]]);
+  seed('live-fixture', 2);
+  seed('missing-tools', 2, [
+    ['assistant', { finish: 'tool-calls', content: [] }],
+    ['assistant', { finish: 'stop', content: [] }],
+  ]);
   const artifactPath = `${root}/01-explore.md`;
   const mixedRead = read(artifactPath);
   mixedRead.state.content = [{ text: 'ñ' }, { type: 'image' }, { text: '—😀' }];
@@ -220,6 +225,251 @@ function cli(db, ...args) {
   assert.ifError(result.error);
   return result;
 }
+
+test('DB tool coverage is incomplete independently of malformed rows and only for selected cohorts', () => {
+  const manifest = join(dir, 'missing-tools.txt');
+  writeFileSync(manifest, 'missing-tools\n');
+  const result = cli(path, '--sessions-file', manifest, '--min-messages', '0');
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /missing tool parts/i);
+  const { provenance } = JSON.parse(result.stdout);
+  assert.equal(provenance.complete, false);
+  assert.equal(provenance.skipped, 0);
+  assert.equal(provenance.missingToolSteps, 1);
+  assert.equal(cli(path, '--sessions-file', manifest).status, 0);
+});
+
+const cursor = 'next+/=?&#';
+const usage = { input: 10, output: 4, cache: { read: 80, write: 6 }, reasoning: 500 };
+const step = (id, { content = [], ...overrides } = {}) => ({
+  id, type: 'assistant', finish: 'tool-calls', tokens: usage,
+  content: content.map((part, index) => part.type === 'tool'
+    ? { ...part, id: part.id ?? `${id}-${index}`, state: { status: 'completed', ...part.state } }
+    : part),
+  ...overrides,
+});
+const page = (data, next = null) => ({ data, cursor: { next, previous: null } });
+const first = step('a', { content: [read(`${root}.md`), read(`${root}/01-explore.md`, privateText)] });
+const second = step('b', {
+  tokens: { ...usage, input: 1 },
+  content: [tool('shell', { command: privateText }, '😀'), tool(privateText)],
+});
+const bin = join(dir, 'bin');
+mkdirSync(bin);
+writeFileSync(join(bin, 'opencode'), `#!/bin/sh
+exec "$FIXTURE_NODE" -e '
+const scenario = JSON.parse(process.env.FIXTURE_PAGES);
+const [command, verb, url, ...rest] = process.argv.slice(1);
+if (command !== "api" || verb !== "get" || rest.length || !Object.hasOwn(scenario, url)) {
+  console.error(process.env.FIXTURE_SECRET);
+  process.exit(7);
+}
+const response = scenario[url];
+if (response === null) {
+  console.log(process.env.FIXTURE_SECRET);
+  console.error(process.env.FIXTURE_SECRET);
+  process.exit(5);
+}
+console.log(typeof response === "string" ? response : JSON.stringify(response));
+' -- "$@"
+`, { mode: 0o755 });
+
+function liveCli(pages, { selection = 'live-fixture\n', args = [] } = {}) {
+  const manifest = join(dir, 'live.txt');
+  writeFileSync(manifest, selection ?? '');
+  const base = '/api/session/live-fixture/message?';
+  const result = spawnSync(process.execPath, [script, '--db', path, '--view', 'live',
+    ...(selection === null ? [] : ['--sessions-file', manifest]), ...args], {
+    encoding: 'utf8',
+    env: { ...process.env, PATH: pages ? `${bin}:/bin` : '/no-context-audit-cli',
+      FIXTURE_NODE: process.execPath, FIXTURE_SECRET: privateText,
+      FIXTURE_PAGES: JSON.stringify({ [base + 'order=asc&limit=100']: pages?.[0],
+        [base + 'cursor=' + encodeURIComponent(cursor)]: pages?.[1] }) },
+  });
+  assert.ifError(result.error);
+  assert.ok(!result.stdout.includes(privateText));
+  assert.ok(!result.stderr.includes(privateText));
+  return result;
+}
+
+test('live CLI follows opaque cursors without double counting and separates token peaks from payloads', () => {
+  const snapshot = readFileSync(path);
+  const result = liveCli([page([first], cursor), page([first, second])], { selection: '["live-fixture","live-fixture"]' });
+  assert.equal(result.status, 0, result.stderr);
+  const { views, provenance, units } = JSON.parse(result.stdout);
+  assert.equal(units, 'utf16-code-units');
+  assert.equal(provenance.complete, true);
+  assert.deepEqual(Object.keys(views), ['live']);
+  assert.equal(views.live.sessions.length, 1);
+  const [observed] = views.live.sessions;
+  assert.equal(observed.pages, 2);
+  assert.equal(observed.messages, 2);
+  assert.equal(observed.tools, 4);
+  assert.equal(observed.peakStepTokens, 100);
+  assert.equal(observed.validTokenSteps, 2);
+  assert.deepEqual(observed.categories['read-run-file'], { count: 1, input: root.length + 14, result: 4 });
+  assert.deepEqual(observed.categories['read-artifact'], { count: 1, input: root.length + 25, result: 20 });
+  assert.deepEqual(observed.categories.shell, { count: 1, input: 34, result: 2 });
+  assert.deepEqual(observed.categories.other, { count: 1, input: 2, result: 0 });
+  assert.deepEqual(readFileSync(path), snapshot);
+});
+
+test('live selection failures are fatal before acquisition', () => {
+  for (const options of [
+    { selection: null }, { selection: '[]' }, { selection: '' }, { selection: 'unknown' },
+    { selection: 'child' }, { selection: 'other' }, { selection: 'boundary' },
+    { selection: 's40\nchild' }, { args: ['--until', String(cutoff)] }, { args: ['--min-messages', '41'] },
+  ]) {
+    const result = liveCli(null, options);
+    assert.equal(result.status, 2, result.stderr);
+    assert.equal(result.stdout, '');
+    assert.match(result.stderr, /--sessions-file|ineligible/i);
+  }
+});
+
+test('live rejects an unsupported message type on a continuation even at the DB message count', () => {
+  const result = liveCli([
+    page([{ id: 'user', type: 'user', text: privateText }], cursor),
+    page([{ ...first, type: 'Assistant' }]),
+  ]);
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /partial live results; malformed-message/);
+  const { provenance, views } = JSON.parse(result.stdout);
+  assert.equal(provenance.complete, false);
+  const [session] = views.live.sessions;
+  assert.equal(session.complete, false);
+  assert.ok(session.reasons.includes('malformed-message'));
+  assert.equal(session.messages, 1);
+  assert.equal(session.tools, 0);
+  assert.equal(session.peakStepTokens, null);
+});
+
+test('live counts documented non-assistant records without losing assistant measurements', () => {
+  const types = [
+    'agent-switched', 'model-switched', 'location-switched', 'user', 'synthetic',
+    'system', 'skill', 'shell', 'compaction', 'idle',
+  ];
+  const records = types.map(type => ({ id: type, type }));
+  const result = liveCli([page([first], cursor), page(records)]);
+  assert.equal(result.status, 0, result.stderr);
+  const { provenance, views } = JSON.parse(result.stdout);
+  assert.equal(provenance.complete, true);
+  const [session] = views.live.sessions;
+  assert.equal(session.messages, records.length + 1);
+  assert.equal(session.tools, 2);
+  assert.equal(session.peakStepTokens, 100);
+});
+
+const reducedUsage = { input: 1, output: 2, cache: { read: 3, write: 4 } };
+const reducedTool = {
+  type: 'tool', id: 't', name: 'read',
+  state: { status: 'completed', input: { path: `${root}.md` }, content: [{ text: privateText }] },
+};
+const reducedAssistant = overrides => ({
+  id: 'reduced', type: 'assistant', finish: 'tool-calls',
+  tokens: reducedUsage, content: [reducedTool], ...overrides,
+});
+const reducedPage = overrides => page([{ id: 'u', type: 'user' }, reducedAssistant(overrides)]);
+
+for (const [label, overrides, reasons, tools, peak, missing] of [
+  ['boolean error', { finish: 'stop', tokens: undefined, error: false, content: [] },
+    ['malformed-message', 'missing-token-usage'], 0, null, 1],
+  ['unknown part', { content: [reducedTool, { ...reducedTool, type: 'Tool', id: 't2' }] },
+    ['malformed-message'], 1, 10, 0],
+  ['missing content', { finish: 'stop', content: undefined }, ['malformed-message'], 0, 10, 0],
+  ['missing reasoning text', { content: [reducedTool, { type: 'reasoning' }] },
+    ['malformed-message'], 1, 10, 0],
+  ['invalid finish', { finish: 'stopped' }, ['malformed-message'], 1, null, 0],
+  ['invalid error object', { error: {}, content: [reducedTool] },
+    ['malformed-message'], 1, 10, 0],
+  ['invalid tool status', { content: [reducedTool, { ...reducedTool, id: 't2',
+    state: { ...reducedTool.state, status: 'done' } }] }, ['malformed-tool-part'], 1, 10, 0],
+  ['missing result text', { content: [reducedTool, { ...reducedTool, id: 't2',
+    state: { ...reducedTool.state, content: [{ type: 'text' }] } }] }, ['malformed-tool-part'], 1, 10, 0],
+]) {
+  test(`live rejects ${label} while retaining independently usable observations`, () => {
+    const result = liveCli([reducedPage(overrides)]);
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /partial/i);
+    const { provenance, views } = JSON.parse(result.stdout);
+    const [session] = views.live.sessions;
+    assert.equal(provenance.complete, false);
+    assert.equal(session.complete, false);
+    assert.deepEqual(session.reasons, reasons);
+    assert.equal(session.tools, tools);
+    assert.equal(session.peakStepTokens, peak);
+    assert.equal(session.missingTokenSteps, missing);
+    assert.equal(session.errorSteps, 0);
+  });
+}
+
+test('live accepts the reduced control and valid text/reasoning parts', () => {
+  const result = liveCli([reducedPage({
+    content: [reducedTool, { type: 'text', text: '' }, { type: 'reasoning', text: privateText }],
+  })]);
+  assert.equal(result.status, 0, result.stderr);
+  const { provenance, views } = JSON.parse(result.stdout);
+  assert.equal(provenance.complete, true);
+  const [session] = views.live.sessions;
+  assert.equal(session.tools, 1);
+  assert.equal(session.peakStepTokens, 10);
+});
+
+test('live acquisition failures preserve only observed partial data and never substitute DB totals', () => {
+  for (const [pages, reason, peak, tools] of [
+    [null, 'cli-unavailable', null, 0],
+    [[page([], null)], 'empty-session', null, 0],
+    [[page([first])], 'fewer-messages-than-db', 100, 2],
+    [[page([first], cursor), null], 'api-failed', 100, 2],
+    [[page([first], cursor), privateText], 'malformed-page', 100, 2],
+    [[page([first], cursor), { data: [second] }], 'malformed-page', 100, 4],
+    [[page([first], cursor), page([second], cursor)], 'repeated-cursor', 100, 4],
+    [[page([first], cursor), page([first])], 'no-page-progress', 100, 2],
+    [[page([step('empty', { tokens: undefined })])], 'missing-tool-parts', null, 0],
+    [[page([step('bad', { tokens: { ...usage, output: -1 }, content: [read(`${root}.md`)] })])],
+      'missing-token-usage', null, 1],
+    [[page([first, step('zero', { tokens: { input: 0, output: 0, cache: { read: 0, write: 0 } },
+      content: [read(`${root}.md`)] })])], 'missing-token-usage', 100, 3],
+    [[page([step('broken', { content: [{ type: 'tool', name: privateText }] })])],
+      'malformed-tool-part', 100, 0],
+    [[page([first, step('pending', { content: [{
+      ...read(`${root}.md`), state: { status: 'running', input: { path: `${root}.md` } },
+    }] })])], 'unfinished-tool-part', 100, 3],
+    [[page([first, step('streaming', { finish: undefined, content: [{
+      type: 'tool', name: 'read', state: { status: 'streaming', input: '{"path":' },
+    }] })])], 'unfinished-tool-part', 100, 3],
+  ]) {
+    const result = liveCli(pages);
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /partial/i);
+    const { provenance, views } = JSON.parse(result.stdout);
+    assert.equal(provenance.complete, false);
+    const [session] = views.live.sessions;
+    assert.ok(session.reasons.includes(reason), JSON.stringify(session.reasons));
+    assert.equal(session.peakStepTokens, peak);
+    assert.equal(session.tools, tools);
+  }
+});
+
+test('live reports unfinished/error steps separately and accepts an empty terminal continuation', () => {
+  const result = liveCli([page([
+    first,
+    step('error', { finish: undefined, tokens: undefined, error: { type: 'unknown', message: privateText } }),
+    step('finish-error', { finish: 'error', tokens: undefined, content: [{
+      type: 'tool', name: 'read', state: { status: 'error', input: { path: `${root}.md` },
+        error: { type: 'unknown', message: privateText } },
+    }] }),
+    step('unfinished', { finish: undefined, tokens: undefined }),
+  ], cursor), page([])]);
+  assert.equal(result.status, 0, result.stderr);
+  const [session] = JSON.parse(result.stdout).views.live.sessions;
+  assert.equal(session.errorSteps, 2);
+  assert.equal(session.unfinishedSteps, 1);
+  assert.equal(session.validTokenSteps, 1);
+  assert.equal(session.missingTokenSteps, 0);
+  assert.equal(session.pages, 2);
+  assert.equal(session.tools, 3);
+});
 test('real CLI failures, partial results and frozen repeats leave databases untouched', () => {
   function assertFatal(result, diagnostic) {
     assert.equal(result.status, 2, result.stderr);

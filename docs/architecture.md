@@ -150,9 +150,38 @@ actor escribe solo su propio artefacto. Formato completo en
 [`contracts/run-file.md`](../assets/opencode/contracts/run-file.md).
 
 `## Now` se reescribe en cada paso con la fase, iteración, próximo paso, bloqueos y último estado
-verificado. Para retomar, empezá por el encabezado y esa sección, no por el historial. Si la
-ejecución es anterior y no tiene `## Now`, siguen sirviendo sus secciones y su registro, sin migrar
-el archivo ni mover artefactos.
+verificado. Para retomar, incluso después de compactar, el orquestador selecciona desde el disco
+solo los metadatos iniciales y `## Now` completo, hasta el siguiente título del mismo nivel o el
+fin del archivo. Si la herramienta limita la salida, lee los rangos faltantes o informa que el
+punto de control no está disponible; no usa un fragmento como si fuera el punto de control completo.
+
+### Selector local (piloto)
+
+Desde la raíz de este checkout de confianza, sin instalar nada:
+
+```sh
+node scripts/run-select.mjs 20261209-run-selector-ab
+node scripts/run-select.mjs 20261209-run-selector-ab --locate 'Verification'
+```
+
+Reemplazá el ID por el de una ejecución conocida. El primer comando devuelve solo los metadatos
+iniciales y `## Now` completos. El segundo devuelve `INICIO FIN`: líneas inclusivas, numeradas
+desde 1, para una lectura nativa. El título distingue mayúsculas y minúsculas. Ninguno edita
+archivos ni requiere una herramienta del plugin.
+
+Si no hay una copia de confianza, el comando falla o la salida llega incompleta, usá la búsqueda
+nativa por título exacto y leé solo los rangos necesarios. El selector rechaza entradas de más
+de 4 MiB o puntos de control de más de 32.000 unidades UTF-16 en vez de recortarlos. Medir dos
+pares de sesiones sintéticas no alcanza para extrapolar el impacto sobre el contexto a otros usos.
+
+### Consulta y edición
+
+Para consultar o editar otra sección, primero ubica sus límites o la fila por su identificador.
+Por ejemplo, para actualizar `## Verification`, lee solo la fila y el contexto necesario para
+aplicar un parche puntual. No lee el archivo entero para retomar, resumir ni editar una ejecución
+estándar. Si el estado falta o está desactualizado, lo recupera de secciones o informes pertinentes
+e indica lo que no pudo confirmar. En ejecuciones anteriores sin `## Now`, usa las secciones y
+el registro sin migrar el archivo ni mover artefactos.
 
 | Qué se guarda | Dónde |
 |---|---|
@@ -192,12 +221,135 @@ ejecución, y antes de proponer una conversación nueva. Si el archivo local fal
 retoma desde la copia de Engram de este proyecto; si existe, el local manda. Sin Engram el trabajo
 continúa y la brecha queda en los límites.
 
+### Copia local en Engram (piloto optativo)
+
+MCP sigue siendo la vía predeterminada. Solo si elegís el piloto para una ejecución concreta,
+el script del checkout lee el archivo desde disco y devuelve un recibo verificado, sin pasar
+el cuerpo por la entrada ni la salida de la herramienta del asistente. No guarda el prompt.
+
+Antes de usarlo, confirmá un checkout y un ejecutable de confianza (`engram --version` debe
+mostrar `engram 3.7.2`), un almacén local sano, privado, ya inicializado y compatible, y su
+proyecto canónico. Solo puede haber un escritor para ese proyecto y tema (`mdd/run/<id>`):
+no alternes con MCP ni con clientes anteriores. El piloto no se activa por disponibilidad
+del script, no migra el almacén ni instala o inicia servicios.
+
+Desde el espacio de trabajo de confianza que contiene `.mdd/runs`, asigná `MIRROR` a la ruta
+absoluta del `scripts/run-mirror.mjs` del checkout, `RUN_ID` al ID conocido, `DATA_DIR` a la
+ruta absoluta normalizada del almacén (sin barra final) y `PROJECT` al proyecto canónico.
+
+```sh
+node "$MIRROR" save "$RUN_ID" --data-dir "$DATA_DIR" --project "$PROJECT"
+node "$MIRROR" inspect "$RUN_ID" --data-dir "$DATA_DIR" --project "$PROJECT"
+```
+
+| Resultado | Qué significa |
+|---|---|
+| `saved` / `unchanged` | Copia v1 verificada byte a byte; si ya era idéntica, no vuelve a escribir. |
+| `local-exists` | El archivo local manda. `inspect` no consulta el almacén. |
+| `inspected` | Si falta el archivo, informa ID de observación, formato, tamaño, SHA-256, estado y fecha (`updated`, que puede faltar), no `## Now` ni el registro. |
+| `not verified; store may have changed` | La copia no se verificó y el almacén pudo cambiar. Contrastá el estado en el mismo almacén antes de guardar otra vez; no sobrescribas ni reintentes por MCP. |
+
+Si pedís comparar porque la copia local está desactualizada, ejecutá:
+
+```sh
+node "$MIRROR" inspect "$RUN_ID" --data-dir "$DATA_DIR" --project "$PROJECT" --compare
+```
+
+`--compare` requiere el archivo local y agrega sus metadatos al recibo, sin escribir. Para
+recuperar, revisá el punto donde se detuvo la ejecución con evidencia ya autorizada o con
+una recuperación confirmada a un área temporal. Si no se conoce, declaralo antes de pedir
+confirmación. Una vez confirmada la recuperación, asigná `OBS_ID` y `SHA256` a `observationId`
+y `sha256` del respaldo inspeccionado, no al hash local:
+
+```sh
+node "$MIRROR" recover "$RUN_ID" --data-dir "$DATA_DIR" --project "$PROJECT" --confirm "$OBS_ID" "$SHA256"
+```
+
+`recover` verifica ambos valores contra la observación actual y solo crea un archivo que no
+existe. Si el archivo local está desactualizado, ejecutá el comando desde un espacio temporal
+vacío y de confianza donde hayas preparado `.mdd/runs`. Revisá allí el punto de parada y,
+para elegir entre copias, ambas fechas y las últimas líneas del registro; indicá lo que no
+se pudo verificar. Reemplazar el archivo real requiere otra confirmación y una acción
+nativa aparte. Registrá la restauración efectiva y los artefactos faltantes; no se copian
+artefactos.
+
+La recuperación de respaldos históricos en texto plano sigue disponible: devuelve lo que
+quedó almacenado, no reconstruye espacios perdidos. El formato v1 preserva los bytes UTF-8
+exactos hasta 16 KiB; si el formato es desconocido o está dañado, el piloto rechaza la
+operación. Los clientes que solo leen texto plano deben rechazar el formato enmarcado, no
+restaurarlo ni sustituirlo por texto plano. Usá solo ejecuciones no sensibles aprobadas
+para respaldo: el cuerpo puede ser visible en los argumentos del proceso local de Engram.
+El rechazo de marcas privadas no es un detector de secretos ni debe eludirse.
+
 ## Auditoría de contexto
 
-Desde el checkout, ejecutá `node scripts/context-audit.mjs --view all` para obtener agregados
-JSON de la base de OpenCode. El script es de solo lectura y mide el volumen registrado en
-unidades de código UTF-16, no bytes, tokens ni ocupación actual del contexto. No mide el ahorro
-de tokens del aviso ni del punto de control.
+Desde el checkout podés auditar, en solo lectura, el historial de SQLite o los mensajes
+reconstruidos por OpenCode. Para el segundo caso, prepará un archivo local `sesiones.txt`
+con un ID por línea de sesiones raíz de `mdd-orchestrator`.
+
+```sh
+node scripts/context-audit.mjs --view all
+node scripts/context-audit.mjs --view live --since 0 --sessions-file sesiones.txt
+```
+
+| Vista | Qué informa |
+|---|---|
+| `all` | Agregados JSON históricos de SQLite; un paso que terminó en llamadas pero no tiene partes de herramienta registradas indica cobertura incompleta, no cero actividad. |
+| `live` | Consulta la API local con la CLI de OpenCode; informa conteos y tamaños de entradas y resultados de herramientas por categoría, y el pico de tokens por sesión. No reemplaza páginas faltantes con datos de SQLite. |
+
+Los tamaños se expresan en unidades de código UTF-16, no bytes ni tokens. El pico es el máximo
+de `input + cache.read + cache.write + output` en un paso con uso válido, no la suma de la sesión
+ni la ocupación actual. Revisá la cobertura antes de comparar: `0` indica un informe completo,
+`1` indica evidencia incompleta y `2` un error de selección o entrada en `live`. Si faltan
+pasos medibles, un pico observado es solo un mínimo del pico real; sin pico válido se informa `null`.
+
+### Comparación A/B de la misma tarea
+
+El replay usa el mismo chequeo exitoso de 1000 casos y el mismo próximo paso en ambos lados.
+Compara el resultado completo y la lectura completa del archivo simulado (A) con el estado,
+conteo y referencia a evidencia más la lectura de `## Now` (B).
+
+```sh
+node <<'JS'
+const log = 'pass check\n'.repeat(1000);
+const receipt = 'exit 0; 1000 passed; evidence/check.log';
+const now = '## Now\nNext: verify\n';
+const run = now + '## Log\n' + 'passed step\n'.repeat(100);
+console.log({ A: [log.length, run.length], B: [receipt.length, now.length] });
+JS
+```
+
+Resultado esperado en UTF-16: **A `[11000, 1227]`**, **B `[39, 20]`**. Solo se cuentan los
+dos textos que recibe el orquestador; quedan fuera las escrituras, la copia íntegra en Engram,
+los prompts y los tokens del modelo. La referencia al log es ilustrativa: el replay no crea
+archivos. El chequeo independiente y Verify no se eliminan. Es un replay sintético, no evidencia de
+adopción ni de ahorro real de tokens.
+
+Para una comparación futura con `live`, ejecutá la misma tarea con y sin la guía en sesiones
+separadas y registrá las versiones, el modelo, la selección de sesiones y la cobertura.
+Compará los picos por separado de los tamaños; un pico histórico no es por sí solo un
+contrafactual. La guía no impone un límite en tiempo de ejecución.
+
+### Medición del piloto de Engram
+
+Dos pares en orden alternado (A→B y B→A), con el mismo modelo y ocho hitos por sesión,
+produjeron **32 guardados exactos verificados y cuatro sesiones completas**. Ambas variantes
+usaron el mismo transporte local a Engram 3.7.2 y la misma verificación. A expuso el archivo
+sintético completo una sola vez por guardado, en el resultado de la herramienta; B expuso
+solo el mismo recibo. El crecimiento es el pico del último turno menos el del primero.
+
+| Métrica por sesión (media) | A | B |
+|---|---:|---:|
+| Pico de tokens de un paso | 47.120,5 | 24.879 |
+| Crecimiento del pico en tokens | 22.334,5 | 2.148 |
+| Entradas de herramientas (unidades UTF-16) | 1.112 | 1.112 |
+| Resultados de herramientas (unidades UTF-16) | 93.202 | 2.358 |
+| Llamadas de shell / pasos | 8 / 16 | 8 / 16 |
+| Tiempo de pared (s) | 50,8 | 55,5 |
+
+La comparación mide una exposición del archivo, no que el modelo lo vuelva a pegar, ni el
+transporte MCP de producción. No estima costos, no demuestra una mejora de latencia ni
+permite extrapolar el ahorro de contexto a otros usos.
 
 ## Cómo extender MDD
 
