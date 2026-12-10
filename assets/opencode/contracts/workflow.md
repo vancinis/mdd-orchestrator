@@ -74,6 +74,10 @@ dependencies and relevant checks. Do not request another repository survey when 
 already exists; Apply confirms current task-critical facts and fills only the gaps. Exploration
 is not a new prerequisite for direct or small changes.
 
+For medium Apply, point to the assigned Plan task and its implementation cue, if any. For high
+Apply, point to the assigned Tasks entry and pass its selected Design section or decision ID with
+the artifact path, not the Design prose.
+
 After each actor:
 
 1. Read its report and `## Record`. Ask the same actor session (dispatch `sessionID`) only for
