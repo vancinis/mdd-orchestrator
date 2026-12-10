@@ -194,10 +194,52 @@ continúa y la brecha queda en los límites.
 
 ## Auditoría de contexto
 
-Desde el checkout, ejecutá `node scripts/context-audit.mjs --view all` para obtener agregados
-JSON de la base de OpenCode. El script es de solo lectura y mide el volumen registrado en
-unidades de código UTF-16, no bytes, tokens ni ocupación actual del contexto. No mide el ahorro
-de tokens del aviso ni del punto de control.
+Desde el checkout podés auditar, en solo lectura, el historial de SQLite o los mensajes
+reconstruidos por OpenCode. Para el segundo caso, prepará un archivo local `sesiones.txt`
+con un ID por línea de sesiones raíz de `mdd-orchestrator`.
+
+```sh
+node scripts/context-audit.mjs --view all
+node scripts/context-audit.mjs --view live --since 0 --sessions-file sesiones.txt
+```
+
+| Vista | Qué informa |
+|---|---|
+| `all` | Agregados JSON históricos de SQLite; un paso que terminó en llamadas pero no tiene partes de herramienta registradas indica cobertura incompleta, no cero actividad. |
+| `live` | Consulta la API local con la CLI de OpenCode; informa conteos y tamaños de entradas y resultados de herramientas por categoría, y el pico de tokens por sesión. No reemplaza páginas faltantes con datos de SQLite. |
+
+Los tamaños se expresan en unidades de código UTF-16, no bytes ni tokens. El pico es el máximo
+de `input + cache.read + cache.write + output` en un paso con uso válido, no la suma de la sesión
+ni la ocupación actual. Revisá la cobertura antes de comparar: `0` indica un informe completo,
+`1` indica evidencia incompleta y `2` un error de selección o entrada en `live`. Si faltan
+pasos medibles, un pico observado es solo un mínimo del pico real; sin pico válido se informa `null`.
+
+### Comparación A/B de la misma tarea
+
+El replay usa el mismo chequeo exitoso de 1000 casos y el mismo próximo paso en ambos lados.
+Compara el resultado completo y la lectura completa del archivo simulado (A) con el estado,
+conteo y referencia a evidencia más la lectura de `## Now` (B).
+
+```sh
+node <<'JS'
+const log = 'pass check\n'.repeat(1000);
+const receipt = 'exit 0; 1000 passed; evidence/check.log';
+const now = '## Now\nNext: verify\n';
+const run = now + '## Log\n' + 'passed step\n'.repeat(100);
+console.log({ A: [log.length, run.length], B: [receipt.length, now.length] });
+JS
+```
+
+Resultado esperado en UTF-16: **A `[11000, 1227]`**, **B `[39, 20]`**. Solo se cuentan los
+dos textos que recibe el orquestador; quedan fuera las escrituras, la copia íntegra en Engram,
+los prompts y los tokens del modelo. La referencia al log es ilustrativa: el replay no crea
+archivos. El chequeo independiente y Verify no se eliminan. Es un replay sintético, no evidencia de
+adopción ni de ahorro real de tokens.
+
+Para una comparación futura con `live`, ejecutá la misma tarea con y sin la guía en sesiones
+separadas y registrá las versiones, el modelo, la selección de sesiones y la cobertura.
+Compará los picos por separado de los tamaños; un pico histórico no es por sí solo un
+contrafactual. La guía no impone un límite en tiempo de ejecución.
 
 ## Cómo extender MDD
 

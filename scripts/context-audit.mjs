@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -42,14 +43,15 @@ export function parseArgs(argv) {
       options[names[flag]] = value;
     }
   }
-  if (![...VIEWS, 'all'].includes(options.view)) throw new Error('--view must be agg, ctx2, layout or all');
+  if (![...VIEWS, 'all', 'live'].includes(options.view)) throw new Error('--view must be agg, ctx2, layout, all or live');
+  if (options.view === 'live' && !options.sessionsFile) throw new Error('--view live requires --sessions-file');
   if (options.until !== null && options.until < options.since) throw new Error('--until must not precede --since');
   options.db = resolve(options.db);
   if (options.sessionsFile) options.sessionsFile = resolve(options.sessionsFile);
   return options;
 }
 
-function sessionIds(db, path) {
+function sessionIds(db, path, live) {
   if (!path) return null;
   let ids;
   try {
@@ -61,9 +63,10 @@ function sessionIds(db, path) {
   if (!Array.isArray(ids) || ids.some(id => typeof id !== 'string' || !id.trim())) {
     throw new Error('Invalid --sessions-file: expected non-empty string IDs');
   }
+  if (live && !ids.length) throw new Error('--sessions-file must select at least one session for live audit');
   const exists = db.prepare('SELECT 1 FROM session_v2 WHERE id = ?');
   for (const id of new Set(ids)) {
-    if (!exists.get(id)) throw new Error(`Unknown session id in --sessions-file: ${id}`);
+    if (!exists.get(id)) throw new Error(live ? 'Unknown session id in --sessions-file' : `Unknown session id in --sessions-file: ${id}`);
   }
   return new Set(ids);
 }
@@ -255,9 +258,208 @@ function parseMessage({ type, data }) {
   return d;
 }
 
+function peakUsage(tokens) {
+  // Match src/context-notice.ts: reasoning is not reliably replayed.
+  const fields = [tokens?.input, tokens?.cache?.read, tokens?.cache?.write, tokens?.output];
+  if (!fields.every(n => Number.isFinite(n) && n >= 0)) return null;
+  const total = fields.reduce((sum, n) => sum + n, 0);
+  return Number.isFinite(total) && total > 0 ? total : null;
+}
+
+function liveToolCategory(part) {
+  if (/^read$/i.test(part.name)) {
+    const path = classifyRunPath(toolPath(part));
+    return path ? `read-${path.kind}` : 'read-source';
+  }
+  const [bucket, kind] = classify(part);
+  // Classifier labels for these buckets can include arbitrary input or tool names.
+  return bucket === 'actor-report' || bucket === 'other' ? bucket : kind;
+}
+
+// Validate the fields that determine live audit coverage, not unrelated
+// envelope metadata. Keep the historical DB parser's looser rules separate.
+const LIVE_FINISHES = new Set(['stop', 'length', 'tool-calls', 'content-filter', 'error', 'unknown']);
+const LIVE_TOOL_STATUSES = new Set(['streaming', 'running', 'completed', 'error']);
+const structuredError = value => isRecord(value) && isString(value.type) && isString(value.message);
+const liveToolResult = value => isRecord(value) && (
+  value.type === 'file'
+    ? isString(value.uri) && isString(value.mime) && value.text === undefined
+    : (value.type === 'text' || value.type === undefined) && isString(value.text)
+);
+
+function validLiveTool(part) {
+  const state = part.state;
+  if (!isString(part.id) || !part.id || !part.name || !isRecord(state) ||
+      !LIVE_TOOL_STATUSES.has(state.status) || !validAssistantPart(part)) return false;
+  if (state.status === 'streaming' ? !isString(state.input) : !isRecord(state.input)) return false;
+  if (state.status === 'error' && !structuredError(state.error)) return false;
+  return state.content === undefined
+    ? state.status !== 'completed'
+    : Array.isArray(state.content) && state.content.length > 0 && state.content.every(liveToolResult);
+}
+
+function measureLiveAssistant(session, reasons, message) {
+  const validFinish = optional(message.finish, finish => LIVE_FINISHES.has(finish));
+  const hasError = structuredError(message.error);
+  if (!validFinish || (message.error !== undefined && !hasError)) reasons.add('malformed-message');
+  if (hasError || message.finish === 'error') session.errorSteps++;
+  else if (validFinish && message.finish !== undefined) {
+    const usage = peakUsage(message.tokens);
+    if (usage === null) {
+      session.missingTokenSteps++;
+      reasons.add('missing-token-usage');
+    } else {
+      session.validTokenSteps++;
+      session.peakStepTokens = Math.max(session.peakStepTokens ?? usage, usage);
+    }
+  } else if (validFinish) session.unfinishedSteps++;
+
+  const content = Array.isArray(message.content) ? message.content : [];
+  if (!Array.isArray(message.content)) reasons.add('malformed-message');
+  let measured = 0;
+  for (const part of content) {
+    if (!isRecord(part) || part.type !== 'tool') {
+      if (!isRecord(part) || !['text', 'reasoning'].includes(part.type) || !isString(part.text)) {
+        reasons.add('malformed-message');
+      }
+      continue;
+    }
+    if (!validLiveTool(part)) {
+      reasons.add('malformed-tool-part');
+      continue;
+    }
+    const counts = session.categories[liveToolCategory(part)] ??= { count: 0, input: 0, result: 0 };
+    counts.count++;
+    counts.input += len(part.state.input);
+    counts.result += outText(part.state).length;
+    measured++;
+    if (part.state.status === 'streaming' || part.state.status === 'running') reasons.add('unfinished-tool-part');
+  }
+  session.tools += measured;
+  if (message.finish === 'tool-calls' && !measured) {
+    session.missingToolSteps++;
+    reasons.add('missing-tool-parts');
+  }
+}
+
+const MAX_LIVE_PAGES = 1000;
+// OpenCode Session.Message.Info discriminators for the live message endpoint.
+const LIVE_MESSAGE_TYPES = new Set([
+  'agent-switched', 'model-switched', 'location-switched', 'user', 'synthetic',
+  'system', 'skill', 'shell', 'assistant', 'compaction', 'idle',
+]);
+
+function measureLiveSession(id, dbMessageCount) {
+  const session = {
+    id, pages: 0, messages: 0, tools: 0, categories: {}, peakStepTokens: null,
+    validTokenSteps: 0, missingTokenSteps: 0, unfinishedSteps: 0, errorSteps: 0, missingToolSteps: 0,
+  };
+  const reasons = new Set(), seenMessages = new Set(), seenCursors = new Set();
+  let query = 'order=asc&limit=100';
+  while (session.pages < MAX_LIVE_PAGES) {
+    const result = spawnSync('opencode', ['api', 'get', `/api/session/${encodeURIComponent(id)}/message?${query}`], {
+      encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 15_000, maxBuffer: 16 * 1024 * 1024,
+    });
+    if (result.error || result.status !== 0) {
+      reasons.add(({ ENOENT: 'cli-unavailable', ETIMEDOUT: 'api-timeout', ENOBUFS: 'api-buffer-limit' })[result.error?.code] ?? 'api-failed');
+      break;
+    }
+    let page;
+    try {
+      page = JSON.parse(result.stdout);
+    } catch {
+      reasons.add('malformed-page');
+      break;
+    }
+    if (!Array.isArray(page?.data)) {
+      reasons.add('malformed-page');
+      break;
+    }
+    session.pages++;
+    const before = session.messages;
+    for (const message of page.data) {
+      if (!isRecord(message) || !isString(message.id) || !message.id || !LIVE_MESSAGE_TYPES.has(message.type)) {
+        reasons.add('malformed-message');
+        continue;
+      }
+      if (seenMessages.has(message.id)) continue;
+      seenMessages.add(message.id);
+      session.messages++;
+      if (message.type === 'assistant') measureLiveAssistant(session, reasons, message);
+    }
+    const next = page.cursor?.next;
+    if (!isRecord(page.cursor) || (next !== null && (!isString(next) || !next.trim()))) {
+      reasons.add('malformed-page');
+      break;
+    }
+    if (next !== null && seenCursors.has(next)) {
+      reasons.add('repeated-cursor');
+      break;
+    }
+    if (session.messages === before && (page.data.length || next !== null)) {
+      reasons.add('no-page-progress');
+      break;
+    }
+    if (next === null) {
+      if (!session.messages) reasons.add('empty-session');
+      else if (session.messages < dbMessageCount) reasons.add('fewer-messages-than-db');
+      break;
+    }
+    if (session.pages === MAX_LIVE_PAGES) {
+      reasons.add('page-limit');
+      break;
+    }
+    seenCursors.add(next);
+    try {
+      query = `cursor=${encodeURIComponent(next)}`;
+    } catch {
+      reasons.add('malformed-page');
+      break;
+    }
+  }
+  return { ...session, complete: reasons.size === 0, reasons: [...reasons] };
+}
+
+function auditLive(db, options, ids, provenance) {
+  const eligible = db.prepare(`SELECT COUNT(m.session_id) AS messages
+    FROM session_v2 s LEFT JOIN session_message m ON m.session_id = s.id
+    WHERE s.id = ? AND s.parent_id IS NULL AND s.agent = ? AND s.time_created > ? AND s.time_created <= ?
+    GROUP BY s.id`);
+  const selections = [...ids].map(id => {
+    const row = eligible.get(id, AGENT, options.since, options.until ?? Number.MAX_SAFE_INTEGER);
+    if (!row || row.messages < (options.minMessages ?? 0)) {
+      throw new Error('Ineligible session in --sessions-file: requires a root orchestrator within the selected filters');
+    }
+    return { id, messages: row.messages };
+  });
+  const sessions = selections.map(({ id, messages }) => measureLiveSession(id, messages));
+  return {
+    definition: 'context-audit/1',
+    units: 'utf16-code-units',
+    provenance: { ...provenance, source: 'opencode-api', complete: sessions.every(s => s.complete) },
+    views: { live: { sessions } },
+    limits: [
+      'Tool counts and UTF-16 input/result volumes are observed activity, not token cost or savings.',
+      'Result volume counts textual content only. A partial session does not establish total tool activity.',
+      'Peak is the maximum observed finished step input + cache read + cache write + output, excluding reasoning.',
+      'An incomplete peak is a lower bound; null means no valid step was observed.',
+    ],
+  };
+}
+
 export function audit(db, options) {
-  const ids = sessionIds(db, options.sessionsFile);
+  const live = options.view === 'live';
+  const ids = sessionIds(db, options.sessionsFile, live);
   const stat = statSync(options.db);
+  const provenance = {
+    dbPath: options.db, dbSize: stat.size, dbMtimeMs: stat.mtimeMs, generatedAt: new Date().toISOString(),
+    agent: AGENT, rootOnly: true, since: options.since, until: options.until, minMessages: options.minMessages,
+    sessionsFile: options.sessionsFile, requestedIds: ids && [...ids],
+  };
+  if (live) {
+    if (!ids?.size) throw new Error('--view live requires a nonempty --sessions-file');
+    return auditLive(db, options, ids, provenance);
+  }
   const has = name => options.view === 'all' || options.view === name;
   const cohort = (min, excludesLegacyTools) => ({
     minMessages: options.minMessages ?? min,
@@ -291,6 +493,7 @@ export function audit(db, options) {
     ORDER BY id`).all(AGENT, options.since, options.until ?? Number.MAX_SAFE_INTEGER);
   const selectMessages = db.prepare('SELECT type, data FROM session_message WHERE session_id = ? ORDER BY seq');
   let skipped = 0;
+  let missingToolSteps = 0;
   for (const session of sessions) {
     if (ids && !ids.has(session.id)) continue;
     const messages = selectMessages.all(session.id);
@@ -303,7 +506,10 @@ export function audit(db, options) {
     const valid = [];
     for (const message of messages) {
       try {
-        valid.push([message, parseMessage(message)]);
+        const data = parseMessage(message);
+        valid.push([message, data]);
+        if (message.type === 'assistant' && data.finish === 'tool-calls' &&
+            !data.content?.some(part => part.type === 'tool')) missingToolSteps++;
       } catch {
         skipped++;
       }
@@ -329,9 +535,7 @@ export function audit(db, options) {
     definition: 'context-audit/1',
     units: 'utf16-code-units',
     provenance: {
-      dbPath: options.db, dbSize: stat.size, dbMtimeMs: stat.mtimeMs, generatedAt: new Date().toISOString(),
-      agent: AGENT, rootOnly: true, since: options.since, until: options.until, minMessages: options.minMessages,
-      sessionsFile: options.sessionsFile, requestedIds: ids && [...ids], complete: skipped === 0, skipped,
+      ...provenance, complete: skipped === 0 && missingToolSteps === 0, skipped, missingToolSteps,
     },
     views,
     limits: [
@@ -359,7 +563,13 @@ export function main(argv, io = process) {
   }
   io.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
   if (!result.provenance.complete) {
-    io.stderr.write(`Context audit: partial results; skipped ${result.provenance.skipped} malformed message row(s)\n`);
+    if (result.views.live) {
+      const reasons = new Set(result.views.live.sessions.flatMap(session => session.reasons));
+      io.stderr.write(`Context audit: partial live results; ${[...reasons].join(', ')}\n`);
+    } else {
+      const { skipped, missingToolSteps } = result.provenance;
+      io.stderr.write(`Context audit: partial results; skipped ${skipped} malformed message row(s); ${missingToolSteps} step(s) missing tool parts\n`);
+    }
     return 1;
   }
   return 0;
