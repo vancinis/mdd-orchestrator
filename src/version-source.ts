@@ -134,12 +134,12 @@ function runGitRaw(paths: SourcePaths, args: readonly string[], options: GitOpti
 }
 
 /**
- * Runs a git command that talks to the origin with a hard deadline. Output goes to files, not pipes: on a
+ * Fetches tags into the owned clone with a hard deadline. Output goes to files, not pipes: on a
  * timeout only `git` itself is killed and its `git-remote-*` helper may linger holding inherited pipes, which
  * would keep a piped `spawnSync` waiting far beyond the deadline. The helper also gets a low-speed abort so a
  * silent server cannot keep an orphan alive.
  */
-function runGitNetwork(paths: SourcePaths, args: readonly string[], timeout: number): void {
+function runGitNetwork(paths: SourcePaths, timeout: number, prune: boolean): void {
   let executable = gitCache.get(paths.versionsRoot);
   if (!executable) { executable = gitExecutable(paths.versionsRoot); gitCache.set(paths.versionsRoot, executable); }
   const scratch = fs.mkdtempSync(join(os.tmpdir(), 'mdd-git-'));
@@ -148,7 +148,10 @@ function runGitNetwork(paths: SourcePaths, args: readonly string[], timeout: num
   try {
     const result = spawnSync(executable, [
       '-c', `core.hooksPath=${paths.noHooks}`, '-c', 'core.fsmonitor=false', '-c', 'core.autocrlf=false', '-c', 'core.symlinks=false',
-      '-c', 'http.lowSpeedLimit=1', '-c', `http.lowSpeedTime=${Math.max(1, Math.ceil(timeout / 1000))}`, ...args,
+      '-c', 'http.lowSpeedLimit=1', '-c', `http.lowSpeedTime=${Math.max(1, Math.ceil(timeout / 1000))}`,
+      // Owned clones can be removed immediately; don't leave an automatic repack running after fetch.
+      '-c', 'maintenance.auto=false', '-c', 'gc.auto=0',
+      '-C', paths.repoPath, 'fetch', '--quiet', '--no-tags', ...(prune ? ['--prune'] : []), 'origin', REFSPEC,
     ], { cwd: paths.versionsRoot, env: gitEnv(), timeout, windowsHide: true, stdio: ['ignore', 'ignore', errFd] });
     if (result.error || result.status !== 0) {
       let stderr = '';
@@ -228,7 +231,7 @@ export function lastFetchTime(paths: SourcePaths): Date | undefined {
 export function fetchTags(paths: SourcePaths, origin: string, timeout: number = FETCH_TIMEOUT_MS): FetchResult {
   try {
     ensureClone(paths, origin, timeout);
-    runGitNetwork(paths, ['-C', paths.repoPath, 'fetch', '--quiet', '--no-tags', '--prune', 'origin', REFSPEC], timeout);
+    runGitNetwork(paths, timeout, true);
     return { ok: true, fetchedAt: lastFetchTime(paths) };
   } catch (error) {
     return { ok: false, fetchedAt: lastFetchTime(paths), error: error instanceof SourceError ? error.message : diagnostic(error) };
@@ -598,7 +601,7 @@ export function prepareRelease(lock: LockHandle, tag: ObservedTag, deps: SourceD
     try { runGit(paths, ['-C', paths.repoPath, 'cat-file', '-e', `${commit}^{commit}`]); }
     catch {
       const origin = readOrigin(paths);
-      try { runGitNetwork(paths, ['-C', paths.repoPath, 'fetch', '--quiet', '--no-tags', 'origin', REFSPEC], FETCH_TIMEOUT_MS); runGit(paths, ['-C', paths.repoPath, 'cat-file', '-e', `${commit}^{commit}`]); }
+      try { runGitNetwork(paths, FETCH_TIMEOUT_MS, false); runGit(paths, ['-C', paths.repoPath, 'cat-file', '-e', `${commit}^{commit}`]); }
       catch (error) { throw new SourceError('fetch', label, `No está el commit ${short(commit)} en el clon propio (${origin ?? 'sin origen'}): ${diagnostic(error)}`); }
     }
     try { runGit(paths, ['-C', paths.repoPath, 'worktree', 'add', '--detach', '--quiet', worktree, commit]); }
