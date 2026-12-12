@@ -6,13 +6,14 @@ import { MODEL_ROLES, agentFor } from './settings.js';
 
 export const PACKAGE_ROOT = fileURLToPath(new URL('../', import.meta.url));
 
-/** Built-in guides; classic guides are composed at install time and Free is loaded by the plugin. */
+/** Free's package-only contract is loaded by the plugin, not expanded in the installed agents. */
 export const FREE_COORDINATOR_ASSET = 'assets/opencode/contracts/free-coordinator.md';
+
+/** Shared guides composed into the agents at install time. They are never installed on their own. */
 export const MDD_CONTRACTS = Object.freeze([
   'assets/opencode/contracts/workflow.md',
   'assets/opencode/contracts/run-file.md',
   'assets/opencode/contracts/actor.md',
-  FREE_COORDINATOR_ASSET,
 ]);
 
 /** Assets installed into the user's OpenCode config, where the host resolves them by name. */
@@ -29,7 +30,7 @@ export const MDD_ASSETS = Object.freeze([
   'assets/opencode/skills/mdd-ship/SKILL.md', 'assets/opencode/commands/ship.md',
 ]);
 
-export const MDD_PACKAGED_ASSETS = Object.freeze([...MDD_ASSETS, ...MDD_CONTRACTS]);
+export const MDD_PACKAGED_ASSETS = Object.freeze([...MDD_ASSETS, ...MDD_CONTRACTS, FREE_COORDINATOR_ASSET]);
 
 type Asset = { path: string; content: string; digest: string };
 const digestOf = (text: string) => createHash('sha256').update(text).digest('hex');
