@@ -3,7 +3,7 @@
 ## Requisitos
 
 - Node.js **24.6+ dentro de 24.x**, o **26.4+ dentro de 26.x** (Node 25 no está soportado), y npm.
-- OpenCode V2 **2.0.22** (`@opencode/plugin` está fijado a esa versión).
+- OpenCode V2. MDD fija la dependencia `@opencode/plugin` en `2.5.1`; no es una versión exigida del ejecutable.
 - Git, para Judgment Day y la revisión de seguridad.
 
 ## Instalar

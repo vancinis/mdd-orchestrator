@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import fs from 'node:fs';
+import { findPackageJSON } from 'node:module';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
@@ -720,6 +721,7 @@ test('doctor is ready after install, runs only the retained checks and changes n
     // Deliberately extended: one offline, informational optional-integrations check is appended last.
     ['workspace', 'node', 'installed-package', 'build', 'dependencies', 'agents-and-skills', 'loader', 'package-freshness', 'settings', 'integrations']);
   assert.ok(report.checks.every(check => check.status !== 'action'));
+  assert.equal(report.checks.find(check => check.check === 'dependencies').status, 'ok');
   assert.equal(report.checks.find(check => check.check === 'integrations').status, 'info');
   assert.equal(report.checks.find(check => check.check === 'package-freshness').status, 'ok');
   assert.match(report.checks.find(check => check.check === 'settings').message, /Perfil activo .default./);
@@ -799,10 +801,33 @@ test('doctor flags a hand-edited installed agent, a raw uncomposed agent and a m
 
 test('doctor flags a missing plugin dependency', async t => {
   const root = fixture(t); initProject(root);
-  fs.rmSync(join(root, 'mdd/node_modules/@opencode/plugin'), { recursive: true, force: true });
-  const report = await doctor(root);
+  const plugin = join(root, 'mdd/node_modules/@opencode/plugin');
+  fs.rmSync(plugin, { recursive: true, force: true });
+  const before = snapshot(root); const report = await doctor(root);
   assert.equal(report.ready, false);
   assert.equal(report.checks.find(check => check.check === 'dependencies').status, 'action');
+  assert.deepEqual(snapshot(root), before);
+  assert.equal(fs.lstatSync(plugin, { throwIfNoEntry: false }), undefined);
+});
+
+test('doctor flags a wrong plugin dependency', async t => {
+  const root = fixture(t); initProject(root);
+  const pkg = join(root, 'mdd/node_modules/my-driven-development');
+  const plugin = join(pkg, 'node_modules/@opencode/plugin');
+  const manifest = join(plugin, 'package.json');
+  fs.mkdirSync(plugin, { recursive: true });
+  fs.writeFileSync(manifest, JSON.stringify({ name: '@opencode/plugin', version: '2.0.22', main: 'index.js' }));
+  fs.writeFileSync(join(plugin, 'index.js'), '');
+  assert.equal(findPackageJSON('@opencode/plugin', join(pkg, 'package.json')), manifest);
+
+  const before = snapshot(root);
+  const manifestBefore = fs.readFileSync(manifest);
+  const report = await doctor(root);
+  assert.equal(report.checks.find(check => check.check === 'dependencies').status, 'action');
+  assert.equal(report.ready, false);
+  assert.deepEqual(report.checks.filter(check => check.status === 'action').map(check => check.check), ['dependencies']);
+  assert.deepEqual(snapshot(root), before);
+  assert.deepEqual(fs.readFileSync(manifest), manifestBefore);
 });
 
 test('doctor does not echo malformed configuration', async t => {

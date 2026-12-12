@@ -9,7 +9,7 @@ OpenCode siguen siendo el único límite.
 | | |
 |---|---|
 | Versión | 0.2.0 (privado; se instala desde el checkout) |
-| Host | OpenCode V2 **2.0.22** |
+| Host | OpenCode V2. MDD fija la dependencia `@opencode/plugin` en `2.5.1`. |
 | Node.js | **24.6+ dentro de 24.x**, o **26.4+ dentro de 26.x** |
 | Idioma | El orquestador te habla en español; contratos, artefactos y prompts entre agentes están en inglés |
 | Releases | Etiquetas Git `v<versión>` y [CHANGELOG.md](CHANGELOG.md). Release manual sin push (vigente) y [release automático de preview y stable](docs/installation.md#releases-automáticos-preview-y-stable) (diseñado; se activa solo tras fusionarlo y verificar ajustes y permisos, [ADR 0004](docs/adr/0004-automatic-releases.md)); proceso para mantenedores en [docs/installation.md](docs/installation.md#versiones-y-releases-mantenimiento). Se elige y cambia con `mdd-ai use` ([canales y comandos](docs/installation.md#elegir-y-cambiar-de-versión), [glosario](GLOSSARY.md)). |
