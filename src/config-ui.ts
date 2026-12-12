@@ -34,6 +34,7 @@ const MENU: readonly Choice[] = [
   { value: 'subagentes', label: 'Subagentes nativos', hint: 'Modelos de explore y general solo desde mdd-orchestrator' },
   { value: 'contexto', label: 'Contexto', hint: 'Aviso de contexto y punto de control al compactar' },
   { value: 'integraciones', label: 'Integraciones', hint: 'Context7, Engram y CodeGraph opcionales; nada se aplica sin revisión' },
+  { value: 'experimental', label: 'Experimental', hint: 'Activar o desactivar funciones experimentales del perfil' },
 ];
 const PROFILE_MENU: readonly Choice[] = [
   { value: 'crear', label: 'Crear perfil', hint: 'Empieza desde los valores por defecto' },
@@ -55,6 +56,7 @@ function overview(draft: Settings): string {
     ['Modo', label(MODE_CHOICES, profile.answers.mode)],
     ['Detalle', label(SUMMARY_CHOICES, profile.answers.summary)],
     ['Contexto', `aviso ${context.notice ? `activado al ${context.noticeThreshold}%` : 'desactivado'}; punto de control ${context.checkpoint ? 'activado' : 'desactivado'}`],
+    ['Experimental', `Free Mode ${profile.freeMode ? 'activado' : 'desactivado'}`],
   ])}${note('Nada se escribe hasta elegir «Guardar y salir».')}`;
 }
 
@@ -172,6 +174,20 @@ async function editContext(io: ConfigIO, profile: Settings['profiles'][string]):
   if (Object.keys(context).length) profile.context = context; else delete profile.context;
 }
 
+async function editExperimental(io: ConfigIO, profile: Settings['profiles'][string]): Promise<void> {
+  const feature = await choose(io, 'Experimental', [
+    { value: 'free', label: 'Free Mode', hint: profile.freeMode ? 'Activado' : 'Desactivado' },
+    { value: 'back', label: 'Volver', hint: 'Sin cambios' },
+  ]);
+  if (feature !== 'free') return;
+  const setting = await choose(io, 'Free Mode', [
+    { value: 'off', label: 'Desactivado', hint: 'Conserva el flujo clásico: low, medium y high' },
+    { value: 'on', label: 'Activado', hint: 'El orquestador elige qué actores usar, cuántos y en qué orden' },
+  ], { initial: profile.freeMode ? 1 : 0 });
+  if (setting === 'on') profile.freeMode = true;
+  else delete profile.freeMode;
+}
+
 /** Injected line input and catalog allow deterministic tests; all edits remain drafts until Save. */
 export async function runConfigUI(root: string, io: ConfigIO, dependencies: { models?: () => ModelCatalog; variants?: (provider: string) => VariantCatalog; integrations?: IntegrationsOptions } = {}): Promise<'saved' | 'cancelled'> {
   // Integrations stay a lazy, in-memory queue: the engine is loaded only when menu 8 is opened.
@@ -208,6 +224,7 @@ export async function runConfigUI(root: string, io: ConfigIO, dependencies: { mo
         else if (action === 'preferencias') await editPreferences(io, profile);
         else if (action === 'contexto') await editContext(io, profile);
         else if (action === 'integraciones') await integrations.browse(io);
+        else if (action === 'experimental') await editExperimental(io, profile);
         else if (action === 'guardar') {
           if (integrations.pending() && await integrations.review(io) === 'back') continue;
           saveGlobalSettings(draft);

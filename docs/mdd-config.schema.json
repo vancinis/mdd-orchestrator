@@ -37,6 +37,16 @@
     "profile": {
       "type": "object",
       "properties": {
+        "freeMode": {
+          "type": "boolean",
+          "default": false,
+          "description": "Selecciona Free Mode para el coordinador cuando este perfil está activo."
+        },
+        "experimentalFreeMode": {
+          "type": "boolean",
+          "deprecated": true,
+          "description": "Nombre anterior de freeMode. Si ambas claves están presentes, prevalece freeMode."
+        },
         "models": {
           "type": "object",
           "description": "Model per agent. An omitted role inherits OpenCode's native selection.",
