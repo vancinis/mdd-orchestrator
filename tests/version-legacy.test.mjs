@@ -81,10 +81,15 @@ function installLegacy(home) {
   cpSync(join(legacy.dir, 'dist'), join(pkg, 'dist'), { recursive: true });
   cpSync(join(legacy.dir, 'assets'), join(pkg, 'assets'), { recursive: true });
   cpSync(join(legacy.dir, 'package.json'), join(pkg, 'package.json'));
-  const scope = join(owned, 'node_modules', '@opencode');
-  mkdirSync(scope, { recursive: true });
+  // Historical doctor resolves this manifest; the fixture does not run the host plugin.
+  const plugin = join(owned, 'node_modules', '@opencode', 'plugin');
+  const historicalPackage = JSON.parse(readFileSync(join(pkg, 'package.json'), 'utf8'));
+  mkdirSync(plugin, { recursive: true });
+  writeFileSync(join(plugin, 'package.json'), JSON.stringify({
+    name: '@opencode/plugin',
+    version: historicalPackage.dependencies['@opencode/plugin'],
+  }));
   const kind = process.platform === 'win32' ? 'junction' : 'dir';
-  symlinkSync(join(REPO_ROOT, 'node_modules', '@opencode', 'plugin'), join(scope, 'plugin'), kind);
   symlinkSync(join(REPO_ROOT, 'node_modules', 'zod'), join(owned, 'node_modules', 'zod'), kind);
   esm(home, 'const { initProject } = await import(process.argv[1]); initProject(process.argv[2], true);', asModuleUrl(join(pkg, 'dist', 'setup.js')), paths.configRoot);
   return paths;
@@ -197,6 +202,7 @@ test('S8/S1 with the faithful 0.2.0 active: doctor is merged through the entry, 
   const names = merged.checks.map(item => item.check);
   for (const expected of ['installed-package', 'package-freshness', 'version-manager', 'active-version', 'available-versions']) assert.ok(names.includes(expected), expected);
   assert.equal(merged.checks.find(item => item.check === 'installed-package').status, 'ok', 'the historical doctor ran');
+  assert.equal(merged.checks.find(item => item.check === 'dependencies').status, 'ok', 'the historical doctor resolves its own plugin pin');
   assert.match(merged.checks.find(item => item.check === 'active-version').message, /estable 0\.2\.0/);
   assert.match(merged.checks.find(item => item.check === 'available-versions').message, /Hay versiones más nuevas: estable 0\.3\.0, preview 0\.4\.0-preview\.1\./);
   assert.equal(readFileSync(vp.statePath, 'utf8'), before, 'doctor never writes state');
