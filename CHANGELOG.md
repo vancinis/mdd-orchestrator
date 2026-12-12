@@ -4,6 +4,18 @@ Las versiones de MDD se publican como etiquetas Git `v<versión>`. Las entradas 
 `npm run release -- <versión>` a partir de Conventional Commits; no las edites a mano dentro de un
 commit de release. Más información en [docs/installation.md](docs/installation.md#versiones-y-releases-mantenimiento).
 
+## [0.10.0] - 2026-12-11
+
+Estable · cambios desde `v0.9.2` (intervalo `v0.9.2..6ba1cd6`, 4 commits).
+
+### Funcionalidades
+- **integrations:** manage optional MCP tools and updates (`e460ad0`)
+
+### Correcciones
+- **versions:** suppress maintenance during managed fetches (`504078a`)
+- **integrations:** preserve binaries and update the reviewed alias (`8397ab9`)
+- **config:** preserve integration choices across menu visits (`d297c39`)
+
 ## [0.9.2] - 2026-12-09
 
 Estable · cambios desde `v0.9.1` (intervalo `v0.9.1..ef2b74e`, 1 commits).
