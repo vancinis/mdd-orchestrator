@@ -6,11 +6,13 @@ import { MODEL_ROLES, agentFor } from './settings.js';
 
 export const PACKAGE_ROOT = fileURLToPath(new URL('../', import.meta.url));
 
-/** Shared guides composed into the agents at install time. They are never installed on their own. */
+/** Built-in guides; classic guides are composed at install time and Free is loaded by the plugin. */
+export const FREE_COORDINATOR_ASSET = 'assets/opencode/contracts/free-coordinator.md';
 export const MDD_CONTRACTS = Object.freeze([
   'assets/opencode/contracts/workflow.md',
   'assets/opencode/contracts/run-file.md',
   'assets/opencode/contracts/actor.md',
+  FREE_COORDINATOR_ASSET,
 ]);
 
 /** Assets installed into the user's OpenCode config, where the host resolves them by name. */
@@ -47,6 +49,19 @@ export function assetText(root: string, name: string, max?: number): Asset {
 }
 
 const INCLUDE = /<!-- mdd:include (contracts\/[a-z0-9-]+\.md) -->/g;
+
+export function freeCoordinatorSystem(packageRoot = PACKAGE_ROOT): string {
+  try {
+    const { content } = assetText(packageRoot, FREE_COORDINATOR_ASSET, 32 * 1024);
+    if (!content.trim()) throw new Error('El archivo está vacío.');
+    if (content.includes('\0')) throw new Error('El archivo contiene bytes nulos.');
+    if (/<!--\s*mdd:include\b/i.test(content)) throw new Error('El archivo contiene una plantilla sin resolver.');
+    if (/^MDD preferences: /m.test(content)) throw new Error('El archivo incluye una línea de preferencias reservada.');
+    return content;
+  } catch (error) {
+    throw new Error(`MDD: no se pudo iniciar el coordinador Free (${FREE_COORDINATOR_ASSET}): ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+  }
+}
 
 /**
  * The exact text MDD installs for a packaged asset: agent files have their contract markers

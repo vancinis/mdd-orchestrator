@@ -53,16 +53,47 @@ function invoke(root, ...args) {
   return result;
 }
 
-test('the main menu preserves existing shortcuts and offers optional native subagent models', async t => {
+test('the main menu preserves existing shortcuts and adds Experimental', async t => {
   const root = fixture(t);
   const script = scripted([CANCEL]);
   assert.equal(await runConfigUI(root, script.io, noCatalog), 'cancelled');
   const text = script.output.join('');
-  for (const [index, label] of ['Perfiles', 'Modelos', 'Preferencias', 'Guardar y salir', 'Cancelar', 'Subagentes nativos', 'Contexto'].entries()) {
+  for (const [index, label] of ['Perfiles', 'Modelos', 'Preferencias', 'Guardar y salir', 'Cancelar', 'Subagentes nativos', 'Contexto', 'Experimental'].entries()) {
     assert.match(text, new RegExp(`^.\\s${index + 1}\\s{2}${label}`, 'm'), label);
   }
   assert.doesNotMatch(text, /Engram|Telemetr|Workers|memoria|certeza/i);
   assert.deepEqual(readdirSync(root), []);
+});
+
+test('Experimental toggles Free Mode on the active profile only after saving', async t => {
+  const root = fixture(t);
+  const settings = changeProfile(defaultSettings(), 'create', 'other');
+  settings.activeProfile = 'default';
+  settings.profiles.default.answers = { mode: 'interactive' };
+  saveSettings(root, settings);
+
+  const file = join(root, 'mdd.config.json');
+  const before = readFileSync(file);
+  const cancelled = scripted(['Experimental', 'Free Mode', 'Activado', CANCEL]);
+  assert.equal(await runConfigUI(root, cancelled.io, noCatalog), 'cancelled');
+  assert.deepEqual(readFileSync(file), before);
+
+  const on = scripted(['8', '1', 'Activado', SAVE]);
+  assert.equal(await runConfigUI(root, on.io, noCatalog), 'saved');
+  assert.match(on.output.join(''), /Free Mode.*desactivado/i);
+  assert.match(on.output.join(''), /Free Mode.*activado/i);
+  assert.deepEqual(loadSettings(root), {
+    ...settings,
+    profiles: { ...settings.profiles, default: { ...settings.profiles.default, freeMode: true } },
+  });
+
+  const back = scripted(['8', 'Volver', SAVE]);
+  assert.equal(await runConfigUI(root, back.io, noCatalog), 'saved');
+  assert.equal(loadSettings(root).profiles.default.freeMode, true);
+
+  const off = scripted(['8', '1', 'Desactivado', SAVE]);
+  assert.equal(await runConfigUI(root, off.io, noCatalog), 'saved');
+  assert.deepEqual(loadSettings(root), settings);
 });
 
 test('context edits are sparse, validated and isolated to the selected profile', async t => {

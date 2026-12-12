@@ -503,6 +503,7 @@ se escribe hasta **Guardar y salir**) o a mano. Esquema:
 | `profiles.<nombre>.subagentModels.explore` / `.general` | `proveedor/modelo[#variante]`, solo para llamadas nuevas desde `mdd-orchestrator` | OpenCode resuelve el modelo de forma nativa |
 | `profiles.<nombre>.answers.mode` | `automatic` (avanza sin preguntar) o `interactive` (pregunta antes de cada actor) | El orquestador lo pregunta una vez por ejecución |
 | `profiles.<nombre>.answers.summary` | `low`, `medium` o `detailed` | `medium` |
+| `profiles.<nombre>.freeMode` | `true` activa Free Mode para el perfil activo; `false` conserva el flujo clásico | `false` |
 | `profiles.<nombre>.context.notice` | `true` o `false`: aviso al llegar al umbral | `true` |
 | `profiles.<nombre>.context.checkpoint` | `true` o `false`: punto de control al compactar | `true` |
 | `profiles.<nombre>.context.noticeThreshold` | Entero de 10 a 95: porcentaje del límite de contexto | `70` |
@@ -512,6 +513,18 @@ se escribe hasta **Guardar y salir**) o a mano. Esquema:
 `mdd-jd-judge-a`, `mdd-jd-judge-b` y `mdd-jd-fix`.
 
 Perfiles desde la terminal: `mdd-ai profile list | create <nombre> | use <nombre>`.
+
+### Free Mode
+
+En `mdd-ai config`, elegí **Experimental → Free Mode → Activado** y después **Guardar y salir**.
+También podés agregar `"freeMode": true` al perfil activo en `mdd.config.json`. En las ejecuciones
+nuevas, el orquestador elige qué actores usar, cuántos y en qué orden, sin elegir `low`, `medium`
+ni `high`. El modo de interacción `automatic` o `interactive` no cambia.
+
+Para volver al flujo clásico, elegí **Desactivado**, quitá la clave o ponela en `false`. Para retomar una ejecución,
+usá un perfil con el mismo flujo con el que la empezaste; cambiar de perfil no convierte una
+ejecución existente. Si tu configuración ya usa `experimentalFreeMode`, podés reemplazarla por
+`freeMode`; si figuran las dos, prevalece `freeMode`.
 
 ### Aviso de contexto y punto de control
 
