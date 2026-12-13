@@ -99,6 +99,72 @@ test('regression: installed coordinator keeps Spanish user prose and English art
 });
 
 // These checks protect installed guidance, not an LLM's compliance with that guidance.
+test('installed guidance resolves product forks and checks the promised outcome at its boundary', t => {
+  const root = fixture(t);
+  initProject(root);
+  const readAgent = role => fs.readFileSync(join(root, `agents/mdd-${role}.md`), 'utf8');
+  const coordinator = readAgent('orchestrator');
+  const plan = readAgent('plan');
+  const spec = readAgent('spec');
+  const verify = readAgent('verify');
+
+  // “Avancemos con la siguiente pantalla” could mean an app entry or a preview.
+  assert.match(coordinator, /before Apply,\s+in either mode[\s\S]*?one focused product question[\s\S]*?real app or a\s+standalone preview/);
+  assert.match(coordinator, /Reuse an explicit choice[\s\S]*?do not ask it again[\s\S]*?acceptance[\s\S]*?destination and data source/);
+  assert.match(plan, /cheapest observation that could disprove the promised outcome/);
+  assert.match(spec, /agreed destination and data source[\s\S]*?observable outcome at that boundary/);
+
+  // A color match in a preview and a stubbed response are not evidence at the agreed boundary.
+  assert.match(verify, /exercise the agreed app entry[\s\S]*?preview cannot prove app navigation[\s\S]*?stub cannot prove live integration/);
+  assert.match(verify, /compare navigation, hierarchy and controls[\s\S]*?same state, viewport and theme/);
+  assert.match(verify, /required evidence[\s\S]*?owner and next check[\s\S]*?optional checks do not become gates/i);
+  assert.match(coordinator, /On low without Verify[\s\S]*?agreed boundary[\s\S]*?not independent Verify/);
+});
+
+test('installed mode guidance uses delivered preferences and keeps fallback choices run-scoped', t => {
+  const root = fixture(t);
+  initProject(root);
+  const coordinator = fs.readFileSync(join(root, 'agents/mdd-orchestrator.md'), 'utf8');
+  const modes = coordinator.split('## 5. Modes and questions\n')[1]?.split('\n## 6.')[0] ?? '';
+
+  assert.match(modes, /explicit `automatic` or `interactive`[\s\S]*?do not ask for the mode/);
+  assert.match(modes, /missing or says\s+`unset`[\s\S]*?reuse the current run's answer on resume[\s\S]*?If the run has no answer\s+yet, ask once per run/);
+  assert.match(modes, /same mode[\s\S]*?visible in this conversation[\s\S]*?at most one short text hint[\s\S]*?`mdd-ai config`/);
+  assert.match(modes, /not a question form[\s\S]*?Do not infer a preference, look up other sessions or\s+write settings/);
+  assert.match(modes, /\*\*Interactive:\*\* before each actor/);
+  assert.match(modes, /does not grant publication authority/);
+});
+
+test('installed guidance rechecks cross-run prerequisites without treating them as integrated', t => {
+  const root = fixture(t);
+  initProject(root);
+  const coordinator = fs.readFileSync(join(root, 'agents/mdd-orchestrator.md'), 'utf8');
+  const resume = coordinator.split('**Resume.**')[1]?.split('**Context notice.**')[0] ?? '';
+
+  // Quote → creation → payment: reads need creation and payment evidence.
+  assert.match(coordinator, /at run start and before integration[\s\S]*?independent\s+work can proceed[\s\S]*?integration that must wait/);
+  assert.match(coordinator, /neither uncommitted upstream work nor a commit on\s+another branch proves integration/);
+  assert.match(coordinator, /When a related run affects the next step,[\s\S]*?`## Now`[\s\S]*?missing input, owner, prerequisite revision \(or unknown\) and an observable recheck/);
+  assert.match(resume, /On resumption, including after compaction, recheck the\s+prerequisite revision and evidence against the current integration target/);
+  assert.match(coordinator, /Do not edit or publish another run's state/);
+  assert.match(coordinator, /The orchestrator owns the run file and is the only one that edits it/);
+});
+
+test('installed reporting guidance leads with usability, not local tests or publication', t => {
+  const root = fixture(t);
+  initProject(root);
+  const coordinator = fs.readFileSync(join(root, 'agents/mdd-orchestrator.md'), 'utf8');
+  const reporting = coordinator.split('## 6. Reporting to the user\n')[1]?.split('\n## 7.')[0] ?? '';
+
+  // A locally tested payment rule does not let the user charge from the app.
+  assert.match(reporting, /Lead with what the user can use[\s\S]*?implementation,\s+local evidence, integration, functional validation and publication[\s\S]*?impact, owner and next check/);
+  assert.match(reporting, /locally tested payment rule[\s\S]*?cannot charge from the\s+app[\s\S]*?creation path is integrated and the provider is validated/);
+  assert.match(reporting, /partial PR with failed\s+CI[\s\S]*?green CI without required authenticated validation[\s\S]*?not a usable release/);
+  assert.match(reporting, /Every level states the substantive result/);
+  assert.match(coordinator, /Closing with gaps requires the user's choice, not inferred consent/);
+  assert.match(coordinator, /Closing never authorizes commit, push, PR/);
+});
+
 test('installed run guidance carries checkpoints, iteration layout and record-ready reports', t => {
   const root = fixture(t);
   initProject(root);

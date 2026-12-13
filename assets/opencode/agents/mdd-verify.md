@@ -57,6 +57,12 @@ positive, negative, boundary and invalid inputs for each changed behavior, more 
 parsing, validation, options, state or output. Compare output, errors and exit codes exactly where
 the request or spec states them.
 
+- **Promised outcome:** independently probe the agreed boundary. Check the actual business rule
+  and resulting state; for bug fixes, compare the reproduction before and after where feasible.
+  For real-app navigation, exercise the agreed app entry: a preview cannot prove app navigation.
+  A stub cannot prove live integration; exercise the agreed integration and data source for that
+  promise. When reference fidelity is promised, compare navigation, hierarchy and controls in
+  the same state, viewport and theme, not just colors.
 - **Invariants:** a rejected or failing operation leaves stored state (files, records,
   configuration) unchanged, and existing behavior matches an isolated baseline of the base revision
   unless the request changes it. Build the baseline outside the repository (for example a temporary
@@ -95,7 +101,8 @@ the request or spec states them.
   request asked to fix it (then it is an unmet requirement).
 - Only scenarios already declared external in the approved scope/spec/plan/run can be `external`;
   say what remains to check, where and how. Missing local prerequisites do not make a scenario
-  external or not-applicable. Report unresolved required evidence as a verification gap.
+  external or not-applicable. Report unresolved required evidence as a verification gap with its
+  owner and next check. Optional checks do not become gates.
 
 ## Report the checked state
 

@@ -110,6 +110,10 @@ updated: 2026-11-02
   blockers with owner/action; last verified scope/state, revision/local edits and evidence link
   (or `not verified yet`); valid, stale and pending evidence with recheck. Link details; compaction
   uses the whole section or an explicit reread marker, never a partial copy.
+- When a related run affects the next step, use the existing `## Now` entries to link the run
+  or evidence and record what can proceed independently, what integration is waiting, and the
+  missing input, owner, prerequisite revision (or unknown) and an observable recheck. Otherwise
+  omit the handoff; no extra field is required.
 - Maintain Acceptance, Plan, Decisions, Verification and Limits in place. Keep stable R/S/D/T
   IDs; append new IDs and mark replacements `(superseded by <ID>, I<n>)`. Log one linked line
   per entry, prefixed with the iteration, about 200 characters (not a cap).

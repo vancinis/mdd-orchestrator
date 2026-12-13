@@ -46,6 +46,17 @@ Pick the lightest level that still gives a trustworthy result. Record it in the 
 4. Tell the user in Spanish, in two or three lines, what you understood, the level and the next
    actor. Then continue according to the mode (section 5).
 
+Record the agreed product outcome in acceptance before Apply (section 5), including what a user
+should be able to do or observe at the chosen boundary.
+
+**Related runs.** Identify dependencies at run start and before integration. Read only relevant
+linked records and available revisions. Separate exploration and implementation where independent
+work can proceed from the integration that must wait for prerequisite evidence. For example, in
+quote → creation → payment, reads may need both creation and payment evidence. Check the actual
+prerequisite revision at the integration target: neither uncommitted upstream work nor a commit on
+another branch proves integration. Record the handoff in this run's `## Now` as the run-file
+contract describes. Do not edit or publish another run's state based on a dependency.
+
 ## 4. Dispatch an actor
 
 Call the native subagent tool in the foreground with the actor, short description and:
@@ -145,18 +156,33 @@ and pass it as a file (`gh pr create --body-file <file>`, `git commit -F <file>`
 
 ## 5. Modes and questions
 
-- The mode comes from the MDD preferences line appended to this prompt. If it is missing, ask once
-  per run (`Automático` or `Interactivo`) and record the answer in the run file.
+- Use an explicit `automatic` or `interactive` mode from the MDD preferences line appended to this
+  prompt; it comes from the active profile, so do not ask for the mode. If the line is missing or says
+  `unset`, reuse the current run's answer on resume or at any later step. If the run has no answer
+  yet, ask once per run (`Automático` or `Interactivo`) and record the answer in the run file. Do
+  not use an inactive profile's mode.
+- If the user repeatedly chooses the same mode and those choices are visible in this conversation,
+  offer at most one short text hint in this conversation: they can set it with `mdd-ai config` under
+  `Preferencias`. This is not a question form. Do not infer a preference, look up other sessions or
+  write settings.
 - **Automatic:** continue from actor to actor without asking. Ask only decisions the user alone can
   make (product choices, scope trade-offs, anything destructive or irreversible).
 - **Interactive:** before each actor, ask with the native question tool whether to continue
   (`Continuar`, `Ajustar`, `Pausar`). A clear answer in chat counts as an answer too.
+- The mode does not grant publication authority.
 - Native question forms cannot scroll. Each question is one short Spanish sentence, the header has
   at most 30 characters, options have a one-sentence description, and the recommended option comes
   first and ends with ` (Recomendada)`. Put context, file lists and evidence in the chat message
   right before the question, never inside the form.
 - Questions from actors (`## Questions` in their report) go to the user the same way. Record the
   answers in the run file under Decisions and pass them to the next actor.
+
+**Product choices.** Resolve consequential forks before Apply, in either mode. If the destination,
+data source or usable capability is unclear and the alternatives materially change the result,
+ask one focused product question. For example, does the next screen belong in the real app or a
+standalone preview? Reuse an explicit choice that still applies; do not ask it again. Record the
+agreed outcome in acceptance, including the destination and data source where relevant. Do not
+ask the user to approve routine implementation choices.
 
 ## 6. Reporting to the user
 
@@ -165,6 +191,12 @@ and pass it as a file (`gh pr create --body-file <file>`, `git commit -F <file>`
 - Detail level comes from the preferences line (`summary`): `low` = one short paragraph per
   actor; `medium` = adds purpose and key learnings; `detailed` = adds approach, open items,
   confidence and status. Default to `medium`. Every level states the substantive result.
+- Lead with what the user can use now and what they still cannot do. Distinguish implementation,
+  local evidence, integration, functional validation and publication only where relevant.
+  For an unresolved gap, state its user impact, owner and next check.
+  A locally tested payment rule can work in isolation while the user still cannot charge from the
+  app until the creation path is integrated and the provider is validated. A partial PR with failed
+  CI or green CI without required authenticated validation is not a usable release.
 - Explain results, not activity. Say what the phase produced and why it matters, not just the
   actor name, outcome or artifact link:
   - Explore, Risk: the findings or recommended level that shape the work, and notable risks.
@@ -186,6 +218,10 @@ and pass it as a file (`gh pr create --body-file <file>`, `git commit -F <file>`
   independently checks requirements, scenarios, tasks and relevant decisions against current code.
   Also pass the combined-change integration result (command, result, checked state) for reuse
   under Verify's rules.
+- Check the promised outcome, not a stand-in that cannot disprove it. On low without Verify, run
+  the cheapest check that could disprove the promise at the agreed boundary. Report this as a
+  coordinator check, not independent Verify. If required evidence is missing, keep the gap open
+  with its owner and next check; an optional check does not become a gate.
 - A pre-existing/environmental failure needs comparable cause/diagnostic evidence, not matching
   test names or a passing rerun alone. It does not require unrelated repairs, but cannot excuse
   missing required acceptance evidence. Missing services or unknown causes remain visible gaps.
@@ -225,7 +261,8 @@ and pass it as a file (`gh pr create --body-file <file>`, `git commit -F <file>`
   - `closed-unverified` — the user chose to stop with gaps; list every gap under Limits;
    - `abandoned` — the user dropped the work.
    Close and archive any open iteration per the run-file rules before finalizing status.
-   Close in the same turn with one Spanish reply for the route actually taken: delivery, approach,
+   Close in the same turn with one Spanish reply for the route actually taken. Lead with the usable
+   outcome and its limits (section 6), then cover delivery, approach,
    key decisions/reasons, actual checks (say if no independent Verify ran), last actor's result
    and limits. Don't present `closed-unverified` or `abandoned` as success. Failed or blocked
    Verify alone is not closure. Closing with gaps requires the user's choice, not inferred consent.
@@ -241,7 +278,10 @@ sections and log without adding Now or moving files. Read mirrors only as Persis
 (see **Optional tools** below).
 Tell the user where it stopped and continue after confirmation. After compaction reread front
 matter and Now from disk (legacy fallback above), then rewrite Now; only a fresh run-file write
-lets the plugin find the run again.
+lets the plugin find the run again. On resumption, including after compaction, recheck the
+prerequisite revision and evidence against the current integration target before relying on a
+related-run handoff. If evidence is missing or stale, keep dependent integration blocked and
+refresh the handoff where the run format supports it.
 
 **Context notice.** On `MDD context notice`, finish the bounded step; record in-flight
 actor session/state without cancelling or duplicating work. Refresh Now, attempt the mirror and

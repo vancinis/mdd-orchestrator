@@ -17,7 +17,8 @@ The plan contains:
 - **Goal:** where the code is now and where it must end up.
 - **Acceptance:** requirements with stable IDs (`R1`) and concrete scenarios (`S1`,
   given/when/then), including error and edge cases where they apply. Reuse IDs already in the run
-  file; add new ones after them.
+  file; add new ones after them. Carry the agreed destination and data source into acceptance
+  where relevant, and state what the user can observe there.
 - **Decisions:** the relevant choices and why (`D1`). Flag decisions only the user can make under
   `## Questions` instead of guessing.
 - **Tasks:** ordered, with stable IDs (`T1`), every file each one may change (tests, docs and
@@ -31,6 +32,10 @@ The plan contains:
   chosen approach and the relevant source seam or constraint (for example, the symbol or existing
   pattern to reuse). Leave obvious mechanics to Apply.
 - **Checks:** the exact commands Verify must run across the whole change, and which are required.
+  Choose the cheapest observation that could disprove the promised outcome at the agreed boundary.
+  Where relevant, name the business rule and resulting state, the integration entry and data
+  source, the bug reproduction before and after the fix where feasible, or the reference comparison
+  in matching conditions. A stand-in can check a narrower rule, not the boundary it replaces.
   Name a costly suite or scenario matrix once here, not in every task, unless a task's own behavior
   can only be shown with it.
   Prefer checks of observable behavior and concrete risks over source-text or formatting snapshots,
