@@ -581,6 +581,15 @@ cancelás, volvés atrás o se cierra la entrada, no se descarga, escribe ni eje
   adopta. Un ejecutable ya instalado en el PATH puede registrarse sin que MDD asuma su propiedad.
   Si la configuración global tiene un formato que MDD no puede editar con seguridad (ver el aviso
   en la revisión), no se escribe.
+- **Guía de CodeGraph para MDD.** Al reiniciar OpenCode, un registro efectivo y habilitado, sea
+  gestionado o externo (también con alias reconocidos), activa la guía solo para los agentes de MDD
+  que no son jueces. Poner una acción en cola no la activa; si desactivás la entrada efectiva,
+  reiniciá para retirar la guía. Si falta el registro o la configuración es ambigua o no se puede
+  leer, no se agrega la guía.
+  Para preguntas estructurales, la guía prefiere consultas de solo lectura si la herramienta está
+  disponible y el checkout exacto tiene un índice usable. Si solo hay un índice superior, falta
+  la herramienta o el índice, o la consulta falla o devuelve resultados vacíos o desactualizados,
+  se usan las herramientas nativas de lectura y búsqueda. La guía no inicializa ni sincroniza índices.
 - **Inicialización explícita de CodeGraph.** `init` es una acción aparte y nunca se hace sola:
   se ejecuta solo en la raíz exacta de un checkout Git (no en un subdirectorio, ni en el HOME o la
   raíz del sistema), y se rechaza si ya existe un `.codegraph*`, si hay `CODEGRAPH_DIR` o
