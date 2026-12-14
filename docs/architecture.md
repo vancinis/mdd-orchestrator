@@ -11,7 +11,7 @@ asiste al orquestador con un aviso de contexto y un punto de control para la com
 |---|---|---|
 | Contratos | `assets/opencode/contracts/` | Las guías: el flujo de trabajo (`workflow.md`), el formato del archivo de ejecución (`run-file.md`) y las reglas comunes de los actores (`actor.md`). |
 | Agentes | `assets/opencode/agents/` | Un archivo por actor con su rol. Al instalarse, cada marcador `<!-- mdd:include contracts/… -->` se reemplaza por el texto del contrato, así que cada agente instalado se lee completo por sí solo. |
-| Skills | `assets/opencode/skills/` | Procedimientos que se cargan solo cuando se piden: `mdd-grill`, `mdd-pr-body`, `mdd-judgment-day`, `mdd-doc`, `mdd-explain`, `mdd-cleanup` y `mdd-ship`. Las skills relevantes del proyecto o del host se resuelven una vez por ejecución, se anotan en el Scope del run file y se pasan a los actores por la ruta exacta de su `SKILL.md`. |
+| Skills | `assets/opencode/skills/` | El orquestador resuelve las skills relevantes una vez por ejecución, anota sus rutas en el Scope y pasa a los actores el `SKILL.md` exacto. Las copias privadas de MDD son el último recurso. |
 | Comandos | `assets/opencode/commands/` | `/ship` corre en la sesión actual de OpenCode y carga `mdd-ship`. Es el pedido explícito de publicar solo ese cambio, sin abrir una ejecución; la skill define el procedimiento. |
 | Plugin | `src/opencode-plugin.ts` | Asigna modelos a los agentes MDD y valores por defecto a llamadas nuevas a `explore`/`general` desde el orquestador, agrega las preferencias (`mode`, `summary`), integra el aviso de contexto y el punto de control, y registra la única herramienta: `mdd_jd_inspect`, solo para los jueces. |
 | Instalador y CLI | `src/cli.ts`, `src/setup*.ts`, `src/config-ui.ts`, `src/doctor.ts` | `mdd-ai setup`, `update`, `link`, `doctor`, `config` y `profile` de la versión activa. |
@@ -30,6 +30,16 @@ flowchart LR
   P["Plugin"] -.->|"modelos, preferencias,<br/>aviso de contexto y punto de control"| O
   P -.-> J
 ```
+
+## Skills privadas
+
+`work-unit-commits`, `skill-creator` y `skill-registry` están en `MDD_PACKAGED_ASSETS`, no en
+`MDD_ASSETS`. Se leen desde `mdd/node_modules/my-driven-development/assets/opencode/skills/`,
+relativo a la raíz de configuración de OpenCode. Ni la instalación ni el cambio de versión las
+registran como archivos administrados del host. Una ruta explícita tiene prioridad; si no hay
+una, el orden es proyecto, host y paquete. `skill-registry` usa un ayudante Node incluido para
+actualizar `.atl/skill-registry.md` solo a pedido y conserva los índices ajenos salvo autorización
+explícita. No requiere Gentle AI.
 
 ## Versiones y gestor
 
