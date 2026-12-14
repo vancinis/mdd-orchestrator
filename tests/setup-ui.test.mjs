@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import fs from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -37,18 +37,22 @@ function fixture(t, installed = true, version) {
 function seedPackage(root, version) {
   root = join(root, 'mdd'); fs.mkdirSync(root, { recursive: true }); fs.writeFileSync(join(root, 'package.json'), '{"private":true}');
   const pkg = join(root, 'node_modules/my-driven-development'); fs.mkdirSync(pkg, { recursive: true });
-  fs.cpSync('dist', join(pkg, 'dist'), { recursive: true }); fs.copyFileSync('package.json', join(pkg, 'package.json'));
+  fs.cpSync('dist', join(pkg, 'dist'), { recursive: true });
+  const manifest = join(pkg, 'package.json');
+  fs.copyFileSync('package.json', manifest);
+  const metadata = JSON.parse(fs.readFileSync(manifest, 'utf8'));
   if (version !== undefined) {
-    const manifest = join(pkg, 'package.json');
-    const metadata = JSON.parse(fs.readFileSync(manifest, 'utf8'));
     metadata.version = version;
     fs.writeFileSync(manifest, `${JSON.stringify(metadata, null, 2)}\n`);
   }
   fs.cpSync('assets', join(pkg, 'assets'), { recursive: true });
   // A reinstall only replaces the MDD package; its declared dependencies stay in place.
-  const scope = join(root, 'node_modules/@opencode'); fs.mkdirSync(scope, { recursive: true });
-  if (!fs.existsSync(join(scope, 'plugin'))) link(resolve('node_modules/@opencode/plugin'), join(scope, 'plugin'));
-  if (!fs.existsSync(join(root, 'node_modules/zod'))) link(resolve('node_modules/zod'), join(root, 'node_modules/zod'));
+  for (const name of Object.keys(metadata.dependencies)) {
+    const destination = join(root, 'node_modules', name);
+    if (fs.existsSync(destination)) continue;
+    fs.mkdirSync(dirname(destination), { recursive: true });
+    link(resolve('node_modules', name), destination);
+  }
 }
 function ui(lines) {
   const output = []; const prompts = [];
