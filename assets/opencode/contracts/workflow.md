@@ -61,13 +61,23 @@ Call the native subagent tool in the foreground with the actor, short descriptio
 Keep prompts short: the actor reads the files itself. Actors return a short report (actor
 contract); the full artifact is on disk.
 
-**Skills.** Sources: skills the user names, project indexes (`AGENTS.md` skill tables,
-`.atl/skill-registry.md`) and skills the host has installed. Match each by its trigger against
-the request, the files and the actor's phase, and resolve them once per run, before the first
-dispatch. Record them under Scope as `- Skills: <path> (<actors>)`, or `- Skills: none`; resolve
-again only when the scope changes or a recorded path is missing. Pass exact `SKILL.md` paths, not
+**Skills.** Honor explicit user-selected paths. Otherwise resolve by name in this order:
+project skills (including `AGENTS.md` registrations), host-installed skills, then MDD's private
+copies of `work-unit-commits`, `skill-creator` and `skill-registry`. A `.atl/skill-registry.md`
+row is a discovery hint for its recorded source, not an override; verify the actual `SKILL.md`.
+For the private copies, find the standard OpenCode config root containing MDD's installed
+`agents/mdd-orchestrator.md`; below that root look in
+`mdd/node_modules/my-driven-development/assets/opencode/skills/<name>/SKILL.md`.
+Do not copy these skills into the shared `skills/` directory. Match skill triggers to the request,
+files and phase, and resolve them once per run before the first dispatch. Record them under Scope
+as `- Skills: <path> (<actors>)`, or `- Skills: none`; resolve again only when the scope changes
+or a recorded path is missing. Pass exact `SKILL.md` paths, not
 bare names (a bare name can resolve to another tool's skill), usually zero to three per actor.
 `mdd-grill`, `mdd-pr-body`, `mdd-judgment-day` and `mdd-ship` stay with you (section 8).
+Refresh the registry only on request, never at setup or run start. For MDD's native refresh,
+read the verified MDD `skill-registry/SKILL.md` and follow its local helper instructions;
+pass exact project registrations and never replace a foreign index without authorization.
+Planning work units does not authorize staging, committing or publishing.
 
 Reuse existing exploration and task handoffs: pass their paths to Apply with known integration
 dependencies and relevant checks. Do not request another repository survey when that evidence

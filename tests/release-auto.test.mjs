@@ -1606,7 +1606,8 @@ function apiServer(t, { run, jobs, pulls = [] }) {
   ]);
   const server = createServer((request, response) => {
     const body = routes.get(request.url);
-    response.writeHead(body ? 200 : 404, { 'content-type': 'application/json' });
+    // Synchronous Git work between requests can outlast this fixture's keep-alive.
+    response.writeHead(body ? 200 : 404, { 'content-type': 'application/json', connection: 'close' });
     response.end(JSON.stringify(body ?? { message: 'Not Found' }));
   });
   return new Promise(resolve => server.listen(0, '127.0.0.1', () => { t.after(() => server.close()); resolve(`http://127.0.0.1:${server.address().port}`); }));

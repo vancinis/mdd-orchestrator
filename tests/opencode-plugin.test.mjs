@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setImmediate } from 'node:timers/promises';
 import { test } from 'node:test';
@@ -139,6 +139,73 @@ function host(t, { directory = process.cwd(), events = [] } = {}) {
   };
   return { ctx, tools, hooks, toolHooks, agents, transforms, drained: drained.promise, disposed: () => disposed };
 }
+
+test('workspace CodeGraph registration controls MDD guidance at startup only', async t => {
+  const root = isolateHome(t);
+  const keys = ['OPENCODE_CONFIG', 'OPENCODE_CONFIG_DIR', 'OPENCODE_CONFIG_CONTENT', 'ProgramData'];
+  const prior = keys.map(key => [key, process.env[key]]);
+  for (const key of keys) delete process.env[key];
+  process.env.ProgramData = join(root, 'system');
+  t.after(() => {
+    for (const [key, value] of prior) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  const directory = join(root, 'checkout');
+  mkdirSync(directory);
+  const config = join(root, 'opencode', 'opencode.json');
+  mkdirSync(join(root, 'opencode'), { recursive: true });
+  const override = join(directory, 'opencode.json');
+  const server = { type: 'local', command: ['codegraph', 'serve', '--mcp'] };
+  const register = (entry, name = 'graph') => JSON.stringify({ mcp: { servers: { [name]: entry } } });
+  const start = async () => {
+    const fake = host(t, { directory });
+    for (const id of ['mdd-apply', 'mdd-jd-fix', 'mdd-jd-judge-b', 'mdd-custom'])
+      fake.agents.push(draft(id, { system: 'base' }));
+    for (const agent of fake.agents) agent.system = 'base';
+    const cleanup = await plugin.setup(fake.ctx);
+    try { await fake.drained; } finally { await cleanup(); }
+    return fake.agents;
+  };
+  const prompts = agents => agents.filter(agent => agent.system.includes('MDD CodeGraph guidance:'));
+  const baseline = await start();
+  assert.equal(prompts(baseline).length, 0);
+
+  const external = register(server);
+  writeFileSync(config, external);
+  const enabled = await start();
+  assert.deepEqual(prompts(enabled).map(agent => agent.id), [COORDINATOR, 'mdd-apply', 'mdd-jd-fix']);
+  for (const agent of enabled) {
+    const before = baseline.find(candidate => candidate.id === agent.id);
+    assert.deepEqual(agent.permissions, before.permissions);
+    if (!prompts(enabled).includes(agent)) assert.equal(agent.system, before.system);
+    else {
+      assert.equal(agent.system.match(/MDD CodeGraph guidance:/g).length, 1);
+      assert.match(agent.system, /read-only.*exact checkout/);
+      assert.match(agent.system, /parent.*missing.*empty.*stale.*failed.*native read\/search/);
+      assert.match(agent.system, /Never initialize or sync/);
+    }
+  }
+  for (const text of [
+    register({ ...server, enabled: false }),
+    register({ type: 'remote', url: 'https://example.invalid' }),
+    '{malformed',
+  ]) {
+    writeFileSync(override, text);
+    assert.equal(prompts(await start()).length, 0);
+    assert.equal(readFileSync(override, 'utf8'), text);
+  }
+  unlinkSync(override);
+  process.env.OPENCODE_CONFIG_CONTENT = '{}';
+  assert.equal(prompts(await start()).length, 0, 'external config overrides make activation uncertain');
+  delete process.env.OPENCODE_CONFIG_CONTENT;
+  assert.equal(readFileSync(config, 'utf8'), external);
+  const managed = register({ ...server, command: ['node', join(root, 'lib', 'dist', 'bin', 'codegraph.js'), 'serve', '--mcp'] }, 'codegraph');
+  writeFileSync(config, managed);
+  assert.deepEqual(prompts(await start()).map(agent => agent.id), [COORDINATOR, 'mdd-apply', 'mdd-jd-fix']);
+  assert.equal(existsSync(join(directory, '.codegraph')), false);
+});
 
 test('the plugin registers only the judge inspection tool and hides every other tool from judges', async t => {
   isolateHome(t);

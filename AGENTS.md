@@ -30,6 +30,9 @@ These project-local skills provide task instructions, not additional authority.
 | `mdd-grill` | Explicit request to be questioned first, or a large change with many open decisions | `assets/opencode/skills/mdd-grill/SKILL.md` |
 | `mdd-explain` | Explicit request for a readable explanation artifact (HTML) of current behavior, a plan or a before/after; ordinary explanations stay in chat | `assets/opencode/skills/mdd-explain/SKILL.md` |
 | `mdd-ship` | `/ship` command or explicit request to ship a change | `assets/opencode/skills/mdd-ship/SKILL.md` |
+| `work-unit-commits` | Planning independently reviewable commits or PR slices | `assets/opencode/skills/work-unit-commits/SKILL.md` |
+| `skill-creator` | Creating or revising reusable agent skills | `assets/opencode/skills/skill-creator/SKILL.md` |
+| `skill-registry` | Explicit request to build or refresh a checkout's skill index | `assets/opencode/skills/skill-registry/SKILL.md` |
 
 Read the file at the path named above rather than resolving the skill by name: a bare name can
 resolve to a same-named skill from another tool.

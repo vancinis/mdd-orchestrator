@@ -23,6 +23,11 @@ test('R06: pack failures report bounded subprocess metadata', () => {
 });
 
 const SHIP = ['skills/mdd-ship/SKILL.md', 'commands/ship.md'];
+const PRIVATE_SKILLS = [
+  'skills/work-unit-commits/SKILL.md', 'skills/work-unit-commits/NOTICE',
+  'skills/skill-creator/SKILL.md', 'skills/skill-creator/NOTICE', 'skills/skill-creator/references/skill-style-guide.md',
+  'skills/skill-registry/SKILL.md', 'skills/skill-registry/NOTICE', 'skills/skill-registry/assets/refresh.mjs',
+];
 
 test('package dry-run includes runnable build and exact owned assets without private runtime data', () => {
   const started = performance.now();
@@ -47,6 +52,12 @@ test('package dry-run includes runnable build and exact owned assets without pri
   for (const name of SHIP) {
     const file = `assets/opencode/${name}`;
     assert.ok(MDD_ASSETS.includes(file), file); assert.ok(files.includes(file), file);
+  }
+  for (const name of PRIVATE_SKILLS) {
+    const file = `assets/opencode/${name}`;
+    assert.ok(MDD_PACKAGED_ASSETS.includes(file), `${file} missing from private package manifest`);
+    assert.ok(files.includes(file), `${file} missing from tarball`);
+    assert.ok(!MDD_ASSETS.includes(file), `${file} must not be installed into host skills`);
   }
   const setupScripts = ['scripts/setup.mjs'];
   for (const file of [...MDD_PACKAGED_ASSETS, ...setupScripts, 'dist/cli.js', 'dist/opencode-plugin.js', 'dist/judgment-day.js', 'dist/setup.js', 'dist/setup-ui.js', 'dist/doctor.js', 'dist/version-probe.js', 'package.json', 'README.md']) assert.ok(files.includes(file), file);
@@ -123,6 +134,12 @@ test('probe contract: failures exit non-zero without a JSON result', t => {
 });
 
 test('the current package also answers the probe contract', () => {
-  assert.deepEqual(probe('.', 'packaged').json.files, [...MDD_PACKAGED_ASSETS]);
-  assert.ok(probe('.', 'assets').json.files.some(file => file.path === LOADER_PATH));
+  const packaged = probe('.', 'packaged').json.files;
+  const managed = probe('.', 'assets').json.files;
+  assert.deepEqual(packaged, [...MDD_PACKAGED_ASSETS]);
+  assert.ok(managed.some(file => file.path === LOADER_PATH));
+  for (const name of PRIVATE_SKILLS) assert.ok(packaged.includes(`assets/opencode/${name}`), name);
+  for (const dir of new Set(PRIVATE_SKILLS.map(name => name.split('/').slice(0, 2).join('/')))) {
+    assert.ok(!managed.some(file => file.path.startsWith(`${dir}/`)), `${dir} must not be offered to the switch as a host asset`);
+  }
 });

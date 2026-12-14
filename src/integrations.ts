@@ -147,6 +147,7 @@ const LABELS: Record<IntegrationId, string> = { context7: 'Context7', engram: 'E
 const CONTEXT7_URL = 'https://mcp.context7.com/mcp';
 const RESTART_NOTE = 'Los cambios de configuración se recargan automáticamente. Si un proceso MCP sigue con el binario anterior, reconectá el servidor desde `/mcps`; MDD no detiene procesos.';
 const CODEGRAPH_NOTE = 'Los daemons antiguos de CodeGraph pueden quedar hasta que estén inactivos; MDD no detiene procesos.';
+const CODEGRAPH_GUIDANCE_NOTE = 'Al reiniciar OpenCode, un registro efectivo, habilitado y reconocido activa la guía de consulta para los agentes de MDD, salvo los jueces. No comprueba la conexión ni crea un índice.';
 export const PROBE_DISCLOSURE = 'La comprobación puede iniciar el servicio de OpenCode y conectar a servidores remotos; solo se ejecuta si la pedís.';
 const INIT_TIMEOUT_MS = 30 * 60 * 1000;
 const PROBE_TIMEOUT_MS = 30 * 1000;
@@ -316,6 +317,7 @@ function toolStatus(r: Read, id: IntegrationId): ToolStatus {
   }
   // reuse
   status.configured = { value: 'yes', detail: cls.reason };
+  if (id === 'codegraph') status.notices.push(CODEGRAPH_GUIDANCE_NOTE);
   if (remote) {
     status.state = 'external';
     status.installed = { value: 'yes', detail: 'servicio remoto · sin versión local' };
@@ -433,12 +435,14 @@ export function reviewOf(action: IntegrationAction, deps: IntegrationDeps): Revi
   if (action.kind === 'register-external') {
     return { ...base, destination: action.executable, server: action.tool, configFile: configFile!,
       command: [action.executable, ...ctx.catalog[action.tool].mcpArgs],
-      notes: ['Ejecutable externo: MDD solo lo registra y nunca lo actualiza ni lo quita.'] };
+      notes: ['Ejecutable externo: MDD solo lo registra y nunca lo actualiza ni lo quita.',
+        ...(action.tool === 'codegraph' ? [CODEGRAPH_GUIDANCE_NOTE] : [])] };
   }
   const dir = join(ctx.paths.root, action.tool, `${action.release.version}-${action.release.sha256.slice(0, 8)}`);
   const platform = ctx.pkey ?? 'linux-x64';
   const notes = action.release.origin === 'lookup'
     ? ['Integridad según los metadatos de GitHub al consultar; no revisado por MDD.'] : [];
+  if (action.tool === 'codegraph') notes.push(CODEGRAPH_GUIDANCE_NOTE);
   if (action.tool === 'engram') notes.push('Engram abre cualquier ~/.engram (o ENGRAM_DATA_DIR) existente y puede repararlo o migrarlo según su política; MDD no lo lee ni lo respalda.');
   if (action.kind === 'update') {
     notes.push(`Versión actual: ${action.fromVersion}; candidata: ${action.release.version}.`);

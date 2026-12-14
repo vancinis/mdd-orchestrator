@@ -65,6 +65,60 @@ test('init installs only owned assets, preserves user files and is byte-idempote
   assert.equal(second.created, 0); assert.equal(second.unchanged, first.created); assert.deepEqual(snapshot(root), installed);
 });
 
+test('setup and update keep independent same-name skills and run refresh from the private package', t => {
+  const root = fixture(t);
+  const prefix = join(root, 'mdd/node_modules/my-driven-development/assets/opencode/skills');
+  const ids = ['work-unit-commits', 'skill-creator', 'skill-registry'];
+  const foreign = new Map();
+  for (const id of ids) {
+    const dir = join(root, 'skills', id);
+    fs.mkdirSync(dir, { recursive: true });
+    const skill = join(dir, 'SKILL.md');
+    const sibling = join(dir, 'user-notes.txt');
+    foreign.set(skill, id === 'skill-registry'
+      ? fs.readFileSync(join(prefix, id, 'SKILL.md'))
+      : Buffer.from(`Independent ${id}\r\n`));
+    foreign.set(sibling, Buffer.from(`User notes for ${id}\r\n`));
+  }
+  for (const [path, bytes] of foreign) fs.writeFileSync(path, bytes);
+  const checkout = join(root, 'fixture-checkout');
+  fs.mkdirSync(checkout);
+  const registry = join(checkout, '.atl/skill-registry.md');
+  const ledger = join(root, 'mdd/setup-assets.json');
+  let prior;
+  for (const update of [false, true]) {
+    const plan = planProject(root, update).map(file => file.name);
+    for (const id of ids) assert.ok(!plan.some(name => name.startsWith(`skills/${id}/`)), id);
+    initProject(root, update);
+    const recorded = fs.readFileSync(ledger);
+    for (const id of ids) assert.ok(!Object.keys(JSON.parse(recorded)).some(name => name.startsWith(`skills/${id}/`)), id);
+    if (prior) assert.deepEqual(recorded, prior);
+    prior = recorded;
+    for (const [path, bytes] of foreign) assert.deepEqual(fs.readFileSync(path), bytes, path);
+    assert.ok(!fs.existsSync(join(root, '.atl/skill-registry.md')));
+    assert.ok(!fs.existsSync(registry));
+  }
+  const orchestrator = fs.readFileSync(join(root, 'agents/mdd-orchestrator.md'), 'utf8');
+  assert.match(orchestrator, /mdd\/node_modules\/my-driven-development\/assets\/opencode\/skills/);
+  const result = spawnSync(process.execPath, [join(prefix, 'skill-registry/assets/refresh.mjs'), '--cwd', checkout], {
+    cwd: checkout, encoding: 'utf8', timeout: 10_000,
+  });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stderr);
+  const index = fs.readFileSync(registry, 'utf8');
+  for (const id of ids.slice(0, 2)) {
+    const row = index.split('\n').find(line => line.startsWith(`| ${id} |`));
+    assert.ok(row, `missing package row for ${id}`);
+    const [, , scope, path] = row.slice(2, -2).split(' | ');
+    assert.equal(scope, 'package');
+    assert.equal(path.replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code))),
+      join(prefix, id, 'SKILL.md'));
+  }
+  assert.doesNotMatch(index, /\| skill-registry \|/);
+  assert.match(fs.readFileSync(join(prefix, 'skill-creator/SKILL.md'), 'utf8'), /references\/skill-style-guide\.md/);
+  assert.ok(fs.readFileSync(join(prefix, 'skill-creator/references/skill-style-guide.md'), 'utf8').trim());
+});
+
 test('installed agents are composed with their contracts expanded and skills are copied verbatim', t => {
   const root = fixture(t);
   initProject(root);
