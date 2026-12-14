@@ -7,6 +7,7 @@ import type { Preferences, Settings } from './settings.js';
 import { JD_INSPECT, inspectJudgmentTarget, isJudge } from './judgment-day.js';
 import { createContextWatch } from './context-notice.js';
 import { checkpointText, readRun, resolveActiveRun, runCandidates } from './run-checkpoint.js';
+import { freeCoordinatorSystem } from './project-assets.js';
 
 export const COORDINATOR = 'mdd-orchestrator';
 
@@ -33,16 +34,17 @@ type Draft = {
 
 /**
  * Everything the plugin changes about agents, as one pure function so it can be tested without a
- * host: the configured model per role, the preferences line on the coordinator, and the judges'
+ * host: the configured model per role, the selected coordinator system and preferences, and the judges'
  * lockdown to the one inspection tool. Other agents only lose access to that tool.
  */
-export function applyAgentPolicy(draft: Draft, settings: Settings | undefined): void {
+export function applyAgentPolicy(draft: Draft, settings: Settings | undefined, freeSystem?: string): void {
   const id = String(draft.id);
   if (settings) {
     const profile = activeProfile(settings);
     const role = MODEL_ROLES.find(candidate => agentFor(candidate) === id);
     const model = role ? profile.models[role] : undefined;
     if (model) draft.model = Model.Ref.parse(model);
+    if (id === COORDINATOR && profile.freeMode === true && freeSystem !== undefined) draft.system = freeSystem;
     if (id === COORDINATOR && typeof draft.system === 'string' && !draft.system.includes('\nMDD preferences: '))
       draft.system += preferencesLine(profile.answers);
   }
@@ -88,10 +90,17 @@ export default Plugin.define({
     const context = contextSettings(settings && activeProfile(settings));
     if (problem) console.error(`MDD: la configuración global no es válida y se usan los valores por defecto: ${problem}`);
 
+    // A valid opt-in with an unusable policy must not register a classic fallback.
+    let freeSystem: string | undefined;
+    if (settings && activeProfile(settings).freeMode === true) {
+      try { freeSystem = freeCoordinatorSystem(); }
+      catch (error) { console.error(String(error)); throw error; }
+    }
+
     await ctx.tool.hook('execute.before', event => applySubagentModelPolicy(event, settings));
 
     const policy: Parameters<typeof ctx.agent.transform>[0] = editor => {
-      for (const agent of editor.list()) editor.update(String(agent.id), draft => applyAgentPolicy(draft as unknown as Draft, settings));
+      for (const agent of editor.list()) editor.update(String(agent.id), draft => applyAgentPolicy(draft as unknown as Draft, settings, freeSystem));
     };
     let registration = await ctx.agent.transform(policy);
     // File-backed agents arrive after plugins start. Apply the policy again once they do.

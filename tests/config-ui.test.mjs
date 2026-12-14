@@ -54,18 +54,49 @@ function invoke(root, ...args) {
   return result;
 }
 
-test('the main menu preserves 1-7, appends 8 for integrations and never inspects them until opened', async t => {
+test('the main menu preserves 1-8, appends Experimental, and never inspects integrations until opened', async t => {
   const root = fixture(t);
   const trap = new Proxy({}, { get: (_, name) => () => assert.fail(`integration engine ${String(name)} must not run on the main menu`) });
   const script = scripted([CANCEL]);
   assert.equal(await runConfigUI(root, script.io, { ...noCatalog, integrations: { engine: trap } }), 'cancelled');
   const text = script.output.join('');
-  for (const [index, label] of ['Perfiles', 'Modelos', 'Preferencias', 'Guardar y salir', 'Cancelar', 'Subagentes nativos', 'Contexto', 'Integraciones'].entries()) {
+  for (const [index, label] of ['Perfiles', 'Modelos', 'Preferencias', 'Guardar y salir', 'Cancelar', 'Subagentes nativos', 'Contexto', 'Integraciones', 'Experimental'].entries()) {
     assert.match(text, new RegExp(`^.\\s${index + 1}\\s{2}${label}`, 'm'), label);
   }
   // Deliberately narrowed: the menu hint for entry 8 now names Engram; telemetry/workers/memory stay retired.
   assert.doesNotMatch(text, /Telemetr|Workers|memoria|certeza/i);
   assert.deepEqual(readdirSync(root), []);
+});
+
+test('Experimental toggles Free Mode on the active profile only after saving', async t => {
+  const root = fixture(t);
+  const settings = changeProfile(defaultSettings(), 'create', 'other');
+  settings.activeProfile = 'default';
+  settings.profiles.default.answers = { mode: 'interactive' };
+  saveSettings(root, settings);
+
+  const file = join(root, 'mdd.config.json');
+  const before = readFileSync(file);
+  const cancelled = scripted(['Experimental', 'Free Mode', 'Activado', CANCEL]);
+  assert.equal(await runConfigUI(root, cancelled.io, noCatalog), 'cancelled');
+  assert.deepEqual(readFileSync(file), before);
+
+  const on = scripted(['9', '1', 'Activado', SAVE]);
+  assert.equal(await runConfigUI(root, on.io, noCatalog), 'saved');
+  assert.match(on.output.join(''), /Free Mode.*desactivado/i);
+  assert.match(on.output.join(''), /Free Mode.*activado/i);
+  assert.deepEqual(loadSettings(root), {
+    ...settings,
+    profiles: { ...settings.profiles, default: { ...settings.profiles.default, freeMode: true } },
+  });
+
+  const back = scripted(['9', 'Volver', SAVE]);
+  assert.equal(await runConfigUI(root, back.io, noCatalog), 'saved');
+  assert.equal(loadSettings(root).profiles.default.freeMode, true);
+
+  const off = scripted(['9', '1', 'Desactivado', SAVE]);
+  assert.equal(await runConfigUI(root, off.io, noCatalog), 'saved');
+  assert.deepEqual(loadSettings(root), settings);
 });
 
 test('context edits are sparse, validated and isolated to the selected profile', async t => {

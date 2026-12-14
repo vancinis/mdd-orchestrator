@@ -41,6 +41,39 @@ test('every model role maps to an installed agent', () => {
   for (const role of ['mdd-risk', 'mdd-security', 'mdd-jd-judge-a', 'mdd-jd-judge-b', 'mdd-jd-fix']) assert.ok(MODEL_ROLES.includes(role), role);
 });
 
+test('freeMode is an optional strict profile boolean and survives saving', t => {
+  const root = fixture(t);
+  const input = defaultSettings();
+  input.profiles.fixture = { models: {}, answers: { mode: 'interactive', summary: 'low' }, freeMode: true };
+  input.profiles.disabled = { models: {}, answers: {}, freeMode: false };
+  saveSettings(root, input);
+  assert.deepEqual(loadSettings(root), input);
+  for (const invalid of ['true', 1, null, {}, []]) {
+    input.profiles.fixture.freeMode = invalid;
+    assert.throws(() => saveSettings(root, input), /freeMode must be true or false/);
+    assert.equal(loadSettings(root).profiles.fixture.freeMode, true);
+  }
+  const schema = JSON.parse(fs.readFileSync(new URL('../docs/mdd-config.schema.json', import.meta.url), 'utf8'));
+  const flag = schema.$defs.profile.properties.freeMode;
+  assert.equal(flag.type, 'boolean');
+  assert.equal(flag.default, false);
+  assert.equal(schema.$defs.profile.properties.experimentalFreeMode.deprecated, true);
+});
+
+test('the old Free Mode key is accepted and saved under the public name; the public key wins', t => {
+  const root = fixture(t);
+  const input = defaultSettings();
+  input.profiles.default.experimentalFreeMode = true;
+  input.profiles.disabled = { experimentalFreeMode: true, freeMode: false };
+  fs.writeFileSync(join(root, 'mdd.config.json'), JSON.stringify(input), 'utf8');
+  const migrated = loadSettings(root);
+  assert.equal(migrated.profiles.default.freeMode, true);
+  assert.equal(migrated.profiles.disabled.freeMode, false);
+  saveSettings(root, migrated);
+  assert.doesNotMatch(fs.readFileSync(join(root, 'mdd.config.json'), 'utf8'), /experimentalFreeMode/);
+  assert.deepEqual(loadSettings(root), migrated);
+});
+
 test('optional native subagent models round trip independently from installed roles', t => {
   const root = fixture(t);
   const settings = defaultSettings();

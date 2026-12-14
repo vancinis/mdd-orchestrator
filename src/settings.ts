@@ -24,6 +24,7 @@ export type NamedProfile = {
   answers: Preferences;
   subagentModels?: Partial<Record<NativeSubagent, string>>;
   context?: ContextSettings;
+  freeMode?: boolean;
 };
 export type Settings = { version: 1; activeProfile: string; profiles: Record<string, NamedProfile> };
 
@@ -101,7 +102,7 @@ export function parseSettings(value: unknown): Settings {
   const profiles = objectWithKeys(input.profiles, 'profiles', names);
   const result: Settings = { version: 1, activeProfile: profileName(input.activeProfile), profiles: {} };
   for (const name of names) {
-    const profile = objectWithKeys(profiles[name], 'profile', ['models', 'answers', 'subagentModels', 'context']);
+    const profile = objectWithKeys(profiles[name], 'profile', ['models', 'answers', 'subagentModels', 'context', 'freeMode', 'experimentalFreeMode']);
     const models = objectWithKeys(profile.models ?? {}, 'models', MODEL_ROLES);
     const parsed: NamedProfile = { models: {}, answers: parsePreferences(profile.answers ?? {}) };
     for (const role of MODEL_ROLES) if (Object.hasOwn(models, role)) parsed.models[role] = parseModel(models[role]);
@@ -112,6 +113,12 @@ export function parseSettings(value: unknown): Settings {
         if (Object.hasOwn(subagents, agent)) parsed.subagentModels[agent] = parseModel(subagents[agent]);
     }
     if (profile.context !== undefined) parsed.context = parseContext(profile.context);
+    // Accept the pre-release name for manually saved profiles; always write the public name.
+    for (const key of ['experimentalFreeMode', 'freeMode'] as const) {
+      if (!Object.hasOwn(profile, key)) continue;
+      if (typeof profile[key] !== 'boolean') throw new ValidationError(`profile.${key} must be true or false.`);
+      parsed.freeMode = profile[key];
+    }
     result.profiles[name] = parsed;
   }
   if (!Object.hasOwn(result.profiles, result.activeProfile)) throw new ValidationError('Active profile does not exist.');
