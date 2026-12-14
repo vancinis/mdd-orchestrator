@@ -27,7 +27,15 @@ export const MDD_ASSETS = Object.freeze([
   'assets/opencode/skills/mdd-ship/SKILL.md', 'assets/opencode/commands/ship.md',
 ]);
 
-export const MDD_PACKAGED_ASSETS = Object.freeze([...MDD_ASSETS, ...MDD_CONTRACTS]);
+// These skill IDs can already belong to the user. Keep even identical copies out of host ownership.
+export const MDD_PACKAGED_ASSETS = Object.freeze([
+  ...MDD_ASSETS, ...MDD_CONTRACTS,
+  'assets/opencode/skills/work-unit-commits/SKILL.md', 'assets/opencode/skills/work-unit-commits/NOTICE',
+  'assets/opencode/skills/skill-creator/SKILL.md', 'assets/opencode/skills/skill-creator/NOTICE',
+  'assets/opencode/skills/skill-creator/references/skill-style-guide.md',
+  'assets/opencode/skills/skill-registry/SKILL.md', 'assets/opencode/skills/skill-registry/NOTICE',
+  'assets/opencode/skills/skill-registry/assets/refresh.mjs',
+]);
 
 type Asset = { path: string; content: string; digest: string };
 const digestOf = (text: string) => createHash('sha256').update(text).digest('hex');

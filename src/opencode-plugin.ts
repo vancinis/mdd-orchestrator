@@ -7,6 +7,7 @@ import type { Preferences, Settings } from './settings.js';
 import { JD_INSPECT, inspectJudgmentTarget, isJudge } from './judgment-day.js';
 import { createContextWatch } from './context-notice.js';
 import { checkpointText, readRun, resolveActiveRun, runCandidates } from './run-checkpoint.js';
+import { classify, readLayers } from './integration-config.js';
 
 export const COORDINATOR = 'mdd-orchestrator';
 
@@ -31,22 +32,36 @@ type Draft = {
   permissions: { action: string; resource: string; effect: 'allow' | 'deny' | 'ask' }[];
 };
 
-/**
- * Everything the plugin changes about agents, as one pure function so it can be tested without a
- * host: the configured model per role, the preferences line on the coordinator, and the judges'
- * lockdown to the one inspection tool. Other agents only lose access to that tool.
- */
-export function applyAgentPolicy(draft: Draft, settings: Settings | undefined): void {
+const CODEGRAPH_HEADING = '\nMDD CodeGraph guidance:';
+const CODEGRAPH_GUIDANCE = `\n${CODEGRAPH_HEADING}
+For structural questions, prefer a read-only CodeGraph query scoped to the exact checkout root, only when that root has its own usable .codegraph/ index and the tool is exposed. Pass that root explicitly; do not use a parent index. With only a parent index, a missing tool or index, or empty, stale or failed results, fall back to native read/search. Never initialize or sync from this guidance; index creation is a separate, explicitly selected and reviewed MDD integration action.
+`;
+
+function codeGraphEnabled(cwd: string): boolean {
+  try {
+    const layers = readLayers({ cwd });
+    // Reuse can coexist with discovery warnings. Activation must fail closed; ownership is immaterial.
+    return !layers.blockers.length && !layers.notes.length && classify('codegraph', layers, []).state === 'reuse';
+  } catch {
+    return false;
+  }
+}
+
+/** Apply models, prompt additions and judge isolation without consulting the host. */
+export function applyAgentPolicy(draft: Draft, settings: Settings | undefined, codeGraph = false): void {
   const id = String(draft.id);
+  const role = MODEL_ROLES.find(candidate => agentFor(candidate) === id);
+  const judge = isJudge(id);
   if (settings) {
     const profile = activeProfile(settings);
-    const role = MODEL_ROLES.find(candidate => agentFor(candidate) === id);
     const model = role ? profile.models[role] : undefined;
     if (model) draft.model = Model.Ref.parse(model);
     if (id === COORDINATOR && typeof draft.system === 'string' && !draft.system.includes('\nMDD preferences: '))
       draft.system += preferencesLine(profile.answers);
   }
-  if (isJudge(id)) draft.permissions.push(
+  if (codeGraph && role && !judge && typeof draft.system === 'string' && !draft.system.includes(CODEGRAPH_HEADING))
+    draft.system += CODEGRAPH_GUIDANCE;
+  if (judge) draft.permissions.push(
     { action: '*', resource: '*', effect: 'deny' }, { action: JD_INSPECT, resource: '*', effect: 'allow' });
   else draft.permissions.push({ action: JD_INSPECT, resource: '*', effect: 'deny' });
 }
@@ -84,6 +99,7 @@ export default Plugin.define({
   setup: async ctx => {
     const worktree = ctx.location.project.directory;
     const { directory } = ctx.location;
+    const codeGraph = codeGraphEnabled(directory);
     const { settings, problem } = startupSettings();
     const context = contextSettings(settings && activeProfile(settings));
     if (problem) console.error(`MDD: la configuración global no es válida y se usan los valores por defecto: ${problem}`);
@@ -91,7 +107,7 @@ export default Plugin.define({
     await ctx.tool.hook('execute.before', event => applySubagentModelPolicy(event, settings));
 
     const policy: Parameters<typeof ctx.agent.transform>[0] = editor => {
-      for (const agent of editor.list()) editor.update(String(agent.id), draft => applyAgentPolicy(draft as unknown as Draft, settings));
+      for (const agent of editor.list()) editor.update(String(agent.id), draft => applyAgentPolicy(draft as unknown as Draft, settings, codeGraph));
     };
     let registration = await ctx.agent.transform(policy);
     // File-backed agents arrive after plugins start. Apply the policy again once they do.
