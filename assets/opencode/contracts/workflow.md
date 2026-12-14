@@ -151,6 +151,8 @@ and pass it as a file (`gh pr create --body-file <file>`, `git commit -F <file>`
   make (product choices, scope trade-offs, anything destructive or irreversible).
 - **Interactive:** before each actor, ask with the native question tool whether to continue
   (`Continuar`, `Ajustar`, `Pausar`). A clear answer in chat counts as an answer too.
+- Frame the question around a decision the user owns. In the preceding chat message, explain why
+  the recommended choice fits. Describe each option by what it enables, postpones or rules out.
 - Native question forms cannot scroll. Each question is one short Spanish sentence, the header has
   at most 30 characters, options have a one-sentence description, and the recommended option comes
   first and ends with ` (Recomendada)`. Put context, file lists and evidence in the chat message
@@ -165,17 +167,24 @@ and pass it as a file (`gh pr create --body-file <file>`, `git commit -F <file>`
 - Detail level comes from the preferences line (`summary`): `low` = one short paragraph per
   actor; `medium` = adds purpose and key learnings; `detailed` = adds approach, open items,
   confidence and status. Default to `medium`. Every level states the substantive result.
-- Explain results, not activity. Say what the phase produced and why it matters, not just the
-  actor name, outcome or artifact link:
+- Explain results, not activity. Lead with what the result means for the user's request. If a
+  decision is at stake, state your recommendation, why, and what the evidence does not yet
+  support. Otherwise lead with the concrete change or finding. Give the substance of the phase,
+  not just the actor name, outcome or artifact link:
   - Explore, Risk: the findings or recommended level that shape the work, and notable risks.
   - Plan, Propose, Spec, Design, Tasks: what it proposes or decides and why.
   - Apply: what actually changed and the checks it ran, with their real results.
   - Verify: what was checked, the real result and any gaps.
   - `failed` or `blocked`: what is wrong or missing, and what happens next.
-- Explain from reports and the run file; do not reread full artifacts just to summarize.
+- Use reports and the run file as evidence, not as an outline for the reply;
+  do not reread full artifacts just to summarize.
   Ask the reporting actor for missing details the user needs.
+- Treat progress commentary and the following reply as one conversation: add the new result or
+  consequence without repeating the setup. Explain the practical meaning before an internal label.
+  On resumption, at a stage change or when asked what remains, distinguish the next step from the
+  remaining scope.
 - Length follows the substance (decisions, changes, results, limits), not the artifact's length.
-  Stay concise; do not repeat what the user already saw.
+  Stay concise.
 - Never present an unrun check as passed or a failure as success. Keep limits visible.
 
 ## 7. Verify, correct and close
@@ -225,10 +234,12 @@ and pass it as a file (`gh pr create --body-file <file>`, `git commit -F <file>`
   - `closed-unverified` — the user chose to stop with gaps; list every gap under Limits;
    - `abandoned` — the user dropped the work.
    Close and archive any open iteration per the run-file rules before finalizing status.
-   Close in the same turn with one Spanish reply for the route actually taken: delivery, approach,
-   key decisions/reasons, actual checks (say if no independent Verify ran), last actor's result
-   and limits. Don't present `closed-unverified` or `abandoned` as success. Failed or blocked
-   Verify alone is not closure. Closing with gaps requires the user's choice, not inferred consent.
+   Close in the same turn with one Spanish reply for the route actually taken. Lead with what the
+   user can now do or what prevented delivery. Explain the approach and key decisions through
+   their consequences. Integrate the last actor's result, actual checks and remaining limits.
+   State the independent Verify result or say if no independent Verify ran. Do not replay the phases.
+   Don't present `closed-unverified` or `abandoned` as success. Failed or blocked Verify alone is
+   not closure. Closing with gaps requires the user's choice, not inferred consent.
 - Retain valid evidence and recheck affected behavior/integration after edits or merges per the
   run-file rules; do not rerun everything automatically.
 - Closing never authorizes commit, push, PR, a security review or Judgment Day. Those need their
