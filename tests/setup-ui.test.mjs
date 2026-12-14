@@ -83,6 +83,8 @@ test('one wizard invocation asks once, runs three steps and is ready with no dep
   assert.match(text, /puede interrumpir ejecuciones activas/);
   assert.equal(io.prompts.length, 1);
   assert.match(fs.readFileSync(join(root, LOADER_PATH), 'utf8'), /my-driven-development\/dist\/opencode-plugin.js/);
+  const loader = importLoader(root);
+  assert.equal(loader.status, 0, loader.error?.message || loader.stderr || loader.stdout || 'Installed loader did not export the MDD plugin');
   for (const name of MDD_ASSETS) assert.equal(fs.readFileSync(join(root, installedName(name)), 'utf8'), installedAsset(PACKAGE_ROOT, name).content, name);
   assert.doesNotMatch(fs.readFileSync(join(root, 'agents/mdd-orchestrator.md'), 'utf8'), /mdd:include/);
   // The launcher lives in MDD's own folder; the PATH is left alone.

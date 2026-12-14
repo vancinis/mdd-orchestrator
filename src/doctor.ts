@@ -34,7 +34,7 @@ export async function doctor(cwd: string, integrationDeps: IntegrationDeps = {})
     const manifest = findPackageJSON('@opencode/plugin', join(installation, 'package.json'));
     if (!manifest) throw new Error();
     const pkg = JSON.parse(fs.readFileSync(manifest, 'utf8'));
-    if (pkg.name !== '@opencode/plugin' || pkg.version !== '2.0.22') throw new Error();
+    if (pkg.name !== '@opencode/plugin' || pkg.version !== '2.5.1') throw new Error();
   }, 'La dependencia fijada del plugin resuelve.', 'Instalá las dependencias fijadas del paquete; no copies solo dist sin sus dependencias.');
   check('agents-and-skills', () => {
     for (const name of MDD_ASSETS) if (assetText(root, installedName(name)).digest !== installedAsset(installation, name).digest) throw new Error();
