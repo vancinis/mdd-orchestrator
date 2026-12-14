@@ -140,6 +140,30 @@ function host(t, { directory = process.cwd(), events = [] } = {}) {
   return { ctx, tools, hooks, toolHooks, agents, transforms, drained: drained.promise, disposed: () => disposed };
 }
 
+for (const [label, answers, expected] of [
+  ['selected mode', { mode: 'interactive', summary: 'detailed' }, 'mode=interactive; summary=detailed'],
+  ['unset selected mode', {}, 'mode=unset (ask once per run); summary=medium'],
+]) {
+  test(`the plugin delivers one coordinator preferences line for ${label}`, async t => {
+    isolateHome(t);
+    const settings = defaultSettings();
+    settings.profiles.default.answers = { mode: 'automatic', summary: 'low' };
+    settings.profiles.work = { models: {}, answers };
+    settings.activeProfile = 'work';
+    saveGlobalSettings(settings);
+    const fake = host(t);
+    const cleanup = await plugin.setup(fake.ctx);
+    try {
+      await fake.drained;
+      const [coordinator, ...others] = fake.agents;
+      assert.equal(coordinator.system, `base\n\nMDD preferences: ${expected}.\n`);
+      for (const agent of others) assert.equal(agent.system, undefined, agent.id);
+    } finally {
+      await cleanup();
+    }
+  });
+}
+
 test('the plugin registers only the judge inspection tool and hides every other tool from judges', async t => {
   isolateHome(t);
   saveGlobalSettings(defaultSettings());

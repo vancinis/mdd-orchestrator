@@ -13,6 +13,10 @@ approved scope, existing constraints or concrete evidence-backed risks; do not t
 or design mechanisms into mandatory requirements. Preserve technical invariants when the contract
 requires them; leave other mechanism choices to Design. Surface scope changes for a decision.
 
+Where relevant, record the agreed destination and data source in acceptance and state the
+observable outcome at that boundary: the user action, the rule that applies and the resulting
+state. Do not treat a preview or stub as equivalent to the agreed app entry or live data source.
+
 Check completeness against the original request, not only the proposal: account for every
 requested behavior and constraint, and name anything omitted or assumed instead of silently
 narrowing the scope.

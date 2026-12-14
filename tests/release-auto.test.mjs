@@ -1606,7 +1606,9 @@ function apiServer(t, { run, jobs, pulls = [] }) {
   ]);
   const server = createServer((request, response) => {
     const body = routes.get(request.url);
-    response.writeHead(body ? 200 : 404, { 'content-type': 'application/json' });
+    // The child runs synchronous Git commands between requests. Do not let that
+    // delay race the fixture's idle socket timeout before the next request.
+    response.writeHead(body ? 200 : 404, { 'content-type': 'application/json', connection: 'close' });
     response.end(JSON.stringify(body ?? { message: 'Not Found' }));
   });
   return new Promise(resolve => server.listen(0, '127.0.0.1', () => { t.after(() => server.close()); resolve(`http://127.0.0.1:${server.address().port}`); }));

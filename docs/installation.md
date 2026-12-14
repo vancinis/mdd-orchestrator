@@ -506,7 +506,7 @@ se escribe hasta **Guardar y salir**) o a mano. Esquema:
 |---|---|---|
 | `profiles.<nombre>.models.<rol>` | `proveedor/modelo[#variante]`; la variante es el esfuerzo de razonamiento | El agente usa el modelo nativo de OpenCode |
 | `profiles.<nombre>.subagentModels.explore` / `.general` | `proveedor/modelo[#variante]`, solo para llamadas nuevas desde `mdd-orchestrator` | OpenCode resuelve el modelo de forma nativa |
-| `profiles.<nombre>.answers.mode` | `automatic` (avanza sin preguntar) o `interactive` (pregunta antes de cada actor) | El orquestador lo pregunta una vez por ejecución |
+| `profiles.<nombre>.answers.mode` | `automatic` (avanza entre actores sin pedir confirmación) o `interactive` (pide confirmación antes de cada actor) | Si falta en el perfil activo y la ejecución aún no tiene modo, el orquestador lo pregunta una vez |
 | `profiles.<nombre>.answers.summary` | `low`, `medium` o `detailed` | `medium` |
 | `profiles.<nombre>.context.notice` | `true` o `false`: aviso al llegar al umbral | `true` |
 | `profiles.<nombre>.context.checkpoint` | `true` o `false`: punto de control al compactar | `true` |
@@ -517,6 +517,12 @@ se escribe hasta **Guardar y salir**) o a mano. Esquema:
 `mdd-jd-judge-a`, `mdd-jd-judge-b` y `mdd-jd-fix`.
 
 Perfiles desde la terminal: `mdd-ai profile list | create <nombre> | use <nombre>`.
+
+El orquestador usa el modo del perfil activo sin volver a preguntarlo. Si el perfil activo no lo
+define, no lo hereda de otro perfil. La respuesta para una ejecución queda en su archivo y se
+reutiliza al reanudarla, sin cambiar la configuración. Para fijar el modo del perfil activo,
+usá `mdd-ai config` → **Preferencias**. El modo no reemplaza las decisiones de producto ni
+autoriza publicar.
 
 ### Aviso de contexto y punto de control
 
