@@ -10,6 +10,7 @@ const usage = `MDD: instalación y configuración
 Uso:
   mdd-ai                       abre el asistente de instalación o actualización
   mdd-ai setup                 instala MDD de forma global en OpenCode
+  mdd-ai setup-project         prepara o audita AGENTS.md y .agents/skills/ del repositorio actual
   mdd-ai update                abre el asistente de versiones (desde un checkout: npm run setup -- update)
   mdd-ai versions              lista versiones, identidad activa y canales
   mdd-ai use <destino>         cambia de versión: 0.2.0 | v0.3.0-preview.1 | stable | preview | dev

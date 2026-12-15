@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { doctor } from '../dist/doctor.js';
 import { defaultSettings } from '../dist/settings.js';
@@ -52,4 +53,26 @@ test('doctor names an invalid configuration instead of failing', async t => {
   const check = result.checks.find(item => item.check === 'settings');
   assert.equal(check.status, 'action');
   assert.match(check.message, /version must be 1/);
+});
+
+test('doctor reports workspace project-skills status lazily and offline without affecting global readiness', async t => {
+  isolateHome(t);
+  t.mock.method(globalThis, 'fetch', () => assert.fail('doctor must not contact any service'));
+  const trap = { fetch: () => assert.fail('network is forbidden'), run: () => assert.fail('subprocess is forbidden') };
+
+  const workspace = mkdtempSync(join(tmpdir(), 'mdd-doc-ws-'));
+  t.after(() => rmSync(workspace, { recursive: true, force: true }));
+
+  const clean = await doctor(workspace, trap);
+  const noneCheck = clean.checks.find(item => item.check === 'project-skills');
+  assert.equal(noneCheck?.status, 'info');
+  assert.match(noneCheck?.message ?? '', /Skills de proyecto: none/);
+  assert.equal(clean.ready, false);
+
+  mkdirSync(join(workspace, '.agents', 'skills', 'unverified'), { recursive: true });
+  writeFileSync(join(workspace, '.agents', 'skills', 'unverified', 'SKILL.md'), '---\nname: unverified\ndescription: "Trigger: x"\n---\n\nHi\n', 'utf8');
+  const blocked = await doctor(workspace, trap);
+  const badCheck = blocked.checks.find(item => item.check === 'project-skills');
+  assert.equal(badCheck?.status, 'info');
+  assert.match(badCheck?.message ?? '', /tampered\/blocked \(unverified-local/);
 });
