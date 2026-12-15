@@ -8,6 +8,17 @@ import { JD_INSPECT, inspectJudgmentTarget, isJudge } from './judgment-day.js';
 import { createContextWatch } from './context-notice.js';
 import { checkpointText, readRun, resolveActiveRun, runCandidates } from './run-checkpoint.js';
 import { classify, readLayers } from './integration-config.js';
+import {
+  AGENTS_DRIFT_PREFIX,
+  extractReferencedSkillNames,
+  formatVerifiedSkillsInjection,
+  INJECTION_HEADER,
+  isRoutableActor,
+  matchProjectSkills,
+  type VerificationStatus,
+  verifyProjectSkill,
+  verifyProjectSkills,
+} from './skill-provenance.js';
 
 export const COORDINATOR = 'mdd-orchestrator';
 
@@ -79,6 +90,48 @@ export function applySubagentModelPolicy(event: { readonly agent: string; readon
   if (model) event.input = { ...input, model };
 }
 
+function formatSkillPolicyError(status: VerificationStatus, reason: string): string {
+  return `MDD fail-closed project skill verification (${status}): ${reason}`;
+}
+
+/** Verify locked project skills fail-closed and inject active matches into MDD phase actors. */
+export function applyProjectSkillPolicy(
+  event: { readonly agent: string; readonly tool: string; input: unknown },
+  directory: string,
+): void {
+  if (event.agent !== COORDINATOR || event.tool !== 'subagent' ||
+      typeof event.input !== 'object' || event.input === null || Array.isArray(event.input)) return;
+  const input = event.input as Record<string, unknown>;
+  if (typeof input.agent !== 'string' || isJudge(input.agent) || !isRoutableActor(input.agent)) return;
+
+  const prompt = typeof input.prompt === 'string' ? input.prompt : '';
+  const verification = verifyProjectSkills(directory);
+
+  for (const referencedName of extractReferencedSkillNames(prompt)) {
+    const refCheck = verifyProjectSkill(directory, referencedName, verification.lockfile);
+    if (refCheck.status !== 'verified') {
+      throw new Error(formatSkillPolicyError(refCheck.status, refCheck.reason));
+    }
+  }
+
+  if (verification.status === 'no-project-skills') return;
+  if (verification.status !== 'verified') {
+    throw new Error(formatSkillPolicyError(verification.status, verification.reason));
+  }
+
+  if (typeof input.prompt !== 'string') return;
+  const match = matchProjectSkills(verification.skills, { actor: input.agent, prompt });
+  const driftNotice = verification.agentsCheck?.status === 'drifted' ? verification.agentsCheck.notice : undefined;
+
+  if (match.matched.length > 0 && !prompt.includes(INJECTION_HEADER)) {
+    const header = formatVerifiedSkillsInjection(match.matched, prompt.includes(AGENTS_DRIFT_PREFIX) ? undefined : driftNotice);
+    event.input = { ...input, prompt: `${header}\n\n${prompt}` };
+  } else if (match.matched.length === 0 && driftNotice && !prompt.includes(AGENTS_DRIFT_PREFIX) && !prompt.includes(INJECTION_HEADER)) {
+    const noticeBlock = formatVerifiedSkillsInjection([], driftNotice);
+    event.input = { ...input, prompt: `${noticeBlock}\n\n${prompt}` };
+  }
+}
+
 const inspectInput = z.object({
   operation: z.enum(['tree', 'blob', 'diff']),
   commit: z.string(),
@@ -104,7 +157,10 @@ export default Plugin.define({
     const context = contextSettings(settings && activeProfile(settings));
     if (problem) console.error(`MDD: la configuración global no es válida y se usan los valores por defecto: ${problem}`);
 
-    await ctx.tool.hook('execute.before', event => applySubagentModelPolicy(event, settings));
+    await ctx.tool.hook('execute.before', event => {
+      applySubagentModelPolicy(event, settings);
+      applyProjectSkillPolicy(event, directory);
+    });
 
     const policy: Parameters<typeof ctx.agent.transform>[0] = editor => {
       for (const agent of editor.list()) editor.update(String(agent.id), draft => applyAgentPolicy(draft as unknown as Draft, settings, codeGraph));
