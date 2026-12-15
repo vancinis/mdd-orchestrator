@@ -124,8 +124,10 @@ options. Omit the section when there are none. Never ask for approval to continu
 
 In existing Gaps and Acceptance and decisions entries, separate the approved obligation from the
 proposed response. Where relevant, give affected IDs and evidence, whether approved acceptance is
-unmet or proof is missing, the proposed delta and its impact on work or gates, and the next
-owner/action. Severity and cause do not decide acceptance or authorize a change.
+unmet or proof is missing, the delta, impact, exclusions and finish, and the next owner/action.
+For repairs, link the originating gap or state uncertainty; report round and budget if known
+and cite before → after evidence, including regressions. Severity and cause do not decide
+acceptance or authorize a change.
 
 Include `## Record` in the report for every run-route result, not for standalone security or
 Judgment Day. If known, give your session ID; otherwise the orchestrator keeps the dispatch

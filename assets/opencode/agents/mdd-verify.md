@@ -117,6 +117,9 @@ Keep the artifact concise, with references rather than copies of previous artifa
    case can demonstrate unmet approved acceptance; tie it to the obligation and reproduction.
    Separate that finding from missing proof, optional work or a material proposal to meet it.
    Report the proposed delta, affected IDs and effects on delivery or gates; do not adopt it.
+   On reassessment, report the causal link or uncertainty for new failures. Compare blockers
+   and unmet requirements before and after each repair against combined acceptance, including
+   regressions caused by that repair.
    Give each finding its severity (`blocker` or `advisory`) separately from its acceptance
    disposition. A proposed or approved deferral is not evidence that a check passed.
 

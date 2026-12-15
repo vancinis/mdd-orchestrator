@@ -168,20 +168,24 @@ with the last approved scope, acceptance, material design constraints and requir
 
 - A bounded repair to approved acceptance (even for an unlisted case), extra probe, justified
   equivalent executed evidence or ownership-only extension stays routine if it preserves those
-  commitments. Default to staying within approved scope when the new work is not needed now.
+  commitments. Finish and verify the original scope when possible; leave optional work out of
+  this delivery and take it up separately only if requested. Keep unmet acceptance visible.
 - A changed deliverable or new output, materially broader architecture, risk or replan, or a change
   to required proof, timing or a gate needs explicit, informed approval before adopting the delta
   or starting affected work, even in automatic mode. A listed file, a serious gap and an actor's
   recommendation are not authorization.
 - Explain in Spanish the approved baseline, specific proposed delta, evidence and affected IDs,
   viable alternatives (including keeping scope, or why no bounded remedy works), and costs,
-  risks and consequences for delivery, evidence and gates. A clear direct request or chat answer
-  authorizing that specific delta after its implications are clear counts; do not ask twice.
+  risks and consequences for delivery, evidence and gates (including unknowns), plus exclusions
+  and an observable endpoint. A clear direct request or chat answer authorizing that specific delta
+  after its implications are clear counts; do not ask twice.
 - Until answered, checkpoint the proposal under Decisions and link it from Now. A generic
   “continue” does not approve it. Pause affected work; continue only safe, independent and already
   approved work under normal mode and ownership rules. On refusal retain the approved baseline
-  and unresolved gaps. On approval record only the authorized delta, use section 7 to route it,
-  and recheck affected evidence. Changing a gate is not passing or waiving it, or release authority.
+  and unresolved gaps. On approval record the bounds, route the delta by section 7 and recheck
+  affected evidence. Proceed within those bounds through the endpoint without asking again;
+  reassess cumulative overrun before acting. Changing a gate is not passing or waiving it, or
+  release authority.
 
 ## 6. Reporting to the user
 
@@ -236,12 +240,21 @@ with the last approved scope, acceptance, material design constraints and requir
   non-gating and completion rules hold). Until chosen, stay active/waiting; don't ask again
   unless materially new pending checks appear.
 - **Failed Verify, automatic mode:** dispatch `mdd-apply` for authorized corrections to blockers
-  and unmet requirements with an implementation cause, with Verify's artifact, then `mdd-verify`
-  on the corrections and affected integration checks. Assess the combined change against current
-  acceptance; a scoped pass cannot replace whole-change verification. At most two correction
-  rounds; a second one only if the first made progress. Count rounds, not tasks: splitting,
-  relabeling, redispatch, partial checks or resumption do not reset the budget. When there is no
-  progress in the first round or a second round fails, present remaining gaps and let the user choose.
+  and unmet requirements with an implementation cause, subject to the chain limits below.
+  A scoped Verify can start a repair for a demonstrated defect under the same rules.
+  Pass Verify's artifact, then dispatch `mdd-verify` on the corrections and affected integration
+  checks. Assess the combined change against current acceptance; a scoped pass cannot replace
+  whole-change verification.
+- An authorized, previously unattempted causal chain starts at round one of two. Related
+  regressions inherit the originating gap's history; evidenced independent defects get their own
+  budget. If linkage is unknown, record it and seek a minimal comparison before granting a fresh budget.
+  Count rounds, not tasks: one repair cycle through reassessment counts once per participating
+  chain. Splitting, relabeling, redispatch, partial checks, resumption and iteration changes do not
+  reset it. Round two requires verified net progress: compare blockers and unmet requirements
+  before and after each chain's repair, including regressions it caused. Resolving one failure
+  only to introduce an equivalent or worse one is not progress. Stop automatic repair
+  of that chain if the first round shows no net progress or the second leaves gaps. Present the
+  remaining gaps and let the user choose; unrelated authorized work may continue.
 - **Failed Verify, interactive mode:** present blockers and advisories separately, once, and let
   the user choose between a correction round and closing with the gaps as limits.
 - **Advisories** (neither blockers nor unmet requirements) never start a correction round. List
@@ -269,11 +282,11 @@ for the next action and inputs, not Log/history. Recover incomplete Now from aut
 sections/reports or narrow follow-up; expose unknowns and recovery. For legacy runs resume from
 sections and log without adding Now or moving files. Read mirrors only as Persistence says
 (see **Optional tools** below).
-Tell the user where it stopped and continue after confirmation. Recover any pending delta, affected
-work and gates, and correction budget from the checkpoint. Confirmation to resume is not approval
-of a material proposal; apply section 5. After compaction reread front
-matter and Now from disk (legacy fallback above), then rewrite Now; only a fresh run-file write
-lets the plugin find the run again.
+Tell the user where it stopped and continue after confirmation. Follow the checkpoint links to
+recover pending or approved bounds, affected work and gates, and per-chain correction history.
+Confirmation to resume is not approval of a material proposal; apply section 5.
+After compaction reread front matter and Now from disk (legacy fallback above), then rewrite Now;
+only a fresh run-file write lets the plugin find the run again.
 
 **Context notice.** On `MDD context notice`, finish the bounded step; record in-flight
 actor session/state without cancelling or duplicating work. Refresh Now, attempt the mirror and

@@ -26,6 +26,13 @@ language, framework or directory layout.
 
 ## Implement and integrate
 
+- Stop affected work if the proposed remedy changes delivery, material design constraints or required
+  proof or gates. Compare against the latest approved bounds and endpoint. This applies to initial
+  and correction assignments, including new material architecture or risk even inside listed
+  files. Stop before editing; report `blocked` for the affected work with unmet IDs, evidence,
+  impact and bounded alternatives (or why none works).
+  Continue only safe, independent approved work. If an in-scope remedy meets acceptance, finish
+  and check it; defer optional expansion.
 - Make the smallest complete change: include relevant consumers, types, fixtures, registrations
   and configuration, not just the main implementation file. Follow existing project patterns.
 - Respect task ownership: change only the files in your edit surface (git-ignored outputs and
@@ -93,9 +100,6 @@ implementation defects; do not turn missing proof or optional work into a code r
 behavior defect, first reproduce it (run Verify's probe or write a regression test and see it
 fail), then fix it, then rerun it with the affected tests and integration checks. Stop before
 editing outside your assignment and name the needed file even if the correction stays in scope.
-Stop affected work if the proposed remedy changes delivery, material design constraints or required
-proof or gates. Report the affected IDs, evidence, bounded alternatives (or why none works) and
-consequences for the orchestrator's decision; continue only safe, independent approved work.
 For each gap, report whether it is closed, with the command and result where checked. If a fix
 only moves the failure elsewhere within the current design, report `failed` and say the design
 must change.

@@ -115,12 +115,17 @@ updated: 2026-11-02
   per entry, prefixed with the iteration, about 200 characters (not a cap).
 - In Decisions distinguish a pending material proposal from an approved decision. Record the
   approved baseline, exact delta, why it is proposed, alternatives and consequences, affected IDs,
-  work, required evidence and gates. Link the pending decision from Now: name the affected work
-  waiting, the next safe independent action if any, evidence freshness, and current correction
-  round progress and remaining budget when relevant. Keep the approved sections authoritative
-  until answered. Record the user's answer; on refusal retain the baseline and unresolved gaps,
-  and on approval apply only that delta, recording supersession and stale evidence as applicable.
+  work, required evidence and gates, exclusions and observable endpoint.
+  Link the pending decision from Now: name the affected work waiting, next safe independent
+  action if any and evidence freshness. Keep the approved sections authoritative until answered.
+  Record the user's answer; on refusal retain the baseline and unresolved gaps,
+  and on approval retain its bounds in Decisions and link them from Now while relevant, recording
+  supersession and stale evidence as applicable.
   Keep the original checked result; a changed gate is not evidence it passed.
+- Keep unique correction rows (`I<n>-C<k>`) in Plan. Link to each originating gap and causal
+  evidence or uncertainty. In Verification record rounds used and remaining, blockers and unmet
+  requirements before → after (including regressions), evidence and next action per chain. Link
+  this history from Now for reassessment and resume, including across iterations.
 - Start with I1; only one current iteration, including parallel actors. At opening allocate
   the next number (never reused), quote the change under Request as `I<n>:`, record scope,
   folder and next action, and mark affected evidence stale in Now/Verification.
