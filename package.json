@@ -1,6 +1,6 @@
 {
   "name": "my-driven-development",
-  "version": "0.10.1",
+  "version": "0.11.0-preview.7",
   "private": true,
   "description": "OpenCode agents and contracts for planned, tracked and verified development",
   "type": "module",
