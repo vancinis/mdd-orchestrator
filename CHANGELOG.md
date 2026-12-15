@@ -4,6 +4,35 @@ Las versiones de MDD se publican como etiquetas Git `v<versión>`. Las entradas 
 `npm run release -- <versión>` a partir de Conventional Commits; no las edites a mano dentro de un
 commit de release. Más información en [docs/installation.md](docs/installation.md#versiones-y-releases-mantenimiento).
 
+## [0.11.3] - 2026-12-15
+
+Estable · cambios desde `v0.11.2` (intervalo `v0.11.2..8e4d415`, 2 commits).
+
+Sin cambios relevantes en este intervalo.
+
+## [0.11.2] - 2026-12-15
+
+Estable · cambios desde `v0.11.1` (intervalo `v0.11.1..f478b98`, 1 commits).
+
+### Correcciones
+- **doctor:** accept resolvable OpenCode plugin versions (`d30b8cd`)
+
+## [0.11.1] - 2026-12-15
+
+Estable · cambios desde `v0.11.0` (intervalo `v0.11.0..41e4be4`, 1 commits).
+
+### Correcciones
+- **mdd:** anchor next actions to acceptance evidence (`0f89ba2`)
+
+## [0.11.0] - 2026-12-15
+
+Estable · cambios desde `v0.10.1` (intervalo `v0.10.1..7cfe7d9`, 5 commits).
+
+### Funcionalidades
+- **codegraph:** activate guidance for MDD agents (`719315b`)
+- **skills:** bundle an independent MDD skill toolkit (`e96d87a`)
+- **orchestrator:** lead with decisions, outcomes and limits (`f5dc0a0`)
+
 ## [0.10.1] - 2026-12-14
 
 Estable · cambios desde `v0.10.0` (intervalo `v0.10.0..ea7e86b`, 1 commits).
