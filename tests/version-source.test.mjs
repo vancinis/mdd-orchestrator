@@ -413,14 +413,18 @@ test('S26 an evicted exact preview is rebuilt from the same tag; with dependenci
   const found = discover(paths, state);
   const tag = byVersion(found.tags, '0.4.0-preview.1');
   const first = prepareRelease(lock, tag);
+  const asset = 'assets/opencode/agents/mdd-fixture.md';
+  const originalBytes = readTarball(first.tarball).get(asset);
+  assert.ok(originalBytes?.length, 'original package contains a nonempty fixture agent');
 
   rmSync(join(paths.cacheRoot, '0.4.0-preview.1'), { recursive: true, force: true });
   assert.ok(resolveExact(found, state, '0.4.0-preview.1').ok, 'still listed from the tag');
   const rebuilt = prepareRelease(lock, tag);
   assert.equal(rebuilt.cached, false);
   assert.deepEqual(rebuilt.identity, first.identity);
-  assert.equal(JSON.parse(readTarball(rebuilt.tarball).get('dist/built.json').toString()).marker, 'p1');
-  assert.deepEqual(readTarball(rebuilt.tarball).get('assets/opencode/agents/mdd-fixture.md'), readTarball(first.tarball).get('assets/opencode/agents/mdd-fixture.md'));
+  const rebuiltFiles = readTarball(rebuilt.tarball);
+  assert.equal(JSON.parse(rebuiltFiles.get('dist/built.json').toString()).marker, 'p1');
+  assert.deepEqual(rebuiltFiles.get(asset), originalBytes);
 
   rmSync(join(paths.cacheRoot, '0.4.0-preview.1'), { recursive: true, force: true });
   assert.throws(() => prepareRelease(lock, tag, { npm: npmWith(args => { if (args[0] === 'ci') throw Object.assign(new Error('ci'), { stderr: 'ENOTFOUND registry' }); }) }), error => error instanceof SourceError && error.code === 'dependencies' && /ENOTFOUND/.test(error.message));

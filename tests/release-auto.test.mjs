@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile, execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -30,7 +30,18 @@ function commit(cwd, subject, body = '') {
 }
 
 function identify(root) {
-  for (const [key, value] of [['user.name', 'Test'], ['user.email', 'test@example.com'], ['commit.gpgsign', 'false'], ['tag.gpgsign', 'false'], ['core.autocrlf', 'false']]) sh(root, 'config', key, value);
+  // Each fresh fixture owns its config; keep the init/clone entries (including the remote).
+  appendFileSync(join(root, '.git', 'config'), `
+[user]
+	name = Test
+	email = test@example.com
+[commit]
+	gpgsign = false
+[tag]
+	gpgsign = false
+[core]
+	autocrlf = false
+`);
 }
 
 const PACKAGE = { name: 'my-driven-development', version: '0.3.2', private: true };
@@ -796,10 +807,14 @@ test('GitHub issue comments: paged GET and single JSON POST/PATCH', async () => 
   assert.deepEqual(requests.slice(4).map(({ url }) => url), [page]);
 });
 
-test('GitHub issue comment POST and PATCH never follow a redirect to a foreign API origin', async t => {
-  const listen = handler => new Promise(resolve => {
+test('GitHub issue comment POST and PATCH never follow a redirect to a foreign API origin', { timeout: 15_000 }, async t => {
+  const listen = handler => new Promise((resolve, reject) => {
     const server = createServer(handler);
-    t.after(() => server.close());
+    server.once('error', reject);
+    t.after(() => new Promise(done => {
+      server.close(done);
+      server.closeAllConnections();
+    }));
     server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${server.address().port}`));
   });
   const leaked = [];
@@ -810,7 +825,8 @@ test('GitHub issue comment POST and PATCH never follow a redirect to a foreign A
   const writes = [];
   const apiUrl = await listen((request, response) => {
     writes.push(request.method);
-    response.writeHead(307, { location: `${foreign}/comments` }).end();
+    request.resume();
+    response.writeHead(307, { connection: 'close', location: `${foreign}/comments` }).end();
   });
   const client = createGitHubClient({ repo: REPO, token: 'secret', apiUrl });
   for (const write of [() => client.createIssueComment(7, 'secret body'), () => client.updateIssueComment(3, 'secret body')]) {
