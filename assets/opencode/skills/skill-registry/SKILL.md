@@ -19,8 +19,8 @@ Use when the user explicitly requests a registry refresh, including after instal
 
 ## Decision Gates
 
-- Precedence: explicit project registrations, `.opencode/skills`, host config `skills`, packaged skills. First name wins; ties within a source use path order.
-- Missing sources are fine. Invalid or linked inputs are reported and skipped; unsafe output paths are refused.
+- Precedence: reserved MDD built-in skills resolve from host/package without project shadowing; otherwise precedence is explicit project registrations, `.agents/skills`, `.opencode/skills`, host config `skills`, packaged skills. First name wins; ties within a source use path order.
+- Missing sources are fine. Reserved project names (`mdd-*` and built-ins), oversized (`> 65536` bytes) or invalid-UTF-8 files, invalid frontmatter, and linked inputs are reported and skipped; unsafe output paths are refused.
 
 ## Execution Steps
 
@@ -34,7 +34,7 @@ Use when the user explicitly requests a registry refresh, including after instal
    Repeat `--project-skill "<path>"` for explicit registrations. Omit `--config-root` if unknown; do not guess. Package discovery defaults to the `skills` directory containing this skill; override with `--package-skills "<skills dir>"` if needed. Add `--replace-foreign` only after authorization.
 3. Read `.atl/skill-registry.md`; use decoded cell text for exact paths when reading raw Markdown.
 
-Scan immediate skill folders only. Use top-level one-line `name` and `description` scalars (plain, single-quoted, or JSON double-quoted; no inline comments). `_shared` and `skill-registry` are excluded.
+Scan immediate skill folders only, enforcing bounded 65536-byte UTF-8 regular-file reads (`nlink === 1`, no symlinks). Use top-level one-line `name` and `description` scalars (plain, single-quoted, or JSON double-quoted; no inline comments). `_shared` and `skill-registry` are excluded everywhere, and project sources also skip reserved MDD/built-in namespaces.
 
 ## Output Contract
 
