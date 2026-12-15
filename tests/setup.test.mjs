@@ -404,6 +404,39 @@ test('installed reporting guidance explains results, continues without pausing a
     P13: 'independently checks requirements, scenarios, tasks',
   };
   for (const [id, anchor] of Object.entries(anchors)) has(orchestrator, anchor, id);
+
+  const section = number => orchestrator.split(`## ${number}. `)[1]?.split(`## ${number + 1}. `)[0] ?? '';
+  has(section(3), 'what you understood, the level and the next actor', 'opening');
+  const reporting = section(6);
+  has(reporting, "Lead with what the result means for the user's request", 'conclusion');
+  has(reporting, 'state your recommendation, why, and what the evidence does not yet support', 'decision');
+  has(reporting, 'Otherwise lead with the concrete change or finding', 'progress');
+  has(reporting, 'reports and the run file as evidence, not as an outline', 'evidence');
+  has(reporting, 'progress commentary and the following reply as one conversation', 'continuity');
+  has(reporting, 'add the new result or consequence without repeating the setup', 'new information');
+  has(reporting, 'practical meaning before an internal label', 'labels');
+  has(reporting, 'On resumption, at a stage change or when asked what remains', 'orientation');
+  has(reporting, 'distinguish the next step from the remaining scope', 'remaining work');
+
+  const questions = section(5);
+  has(questions, 'a decision the user owns', 'ownership');
+  has(questions, 'preceding chat message, explain why the recommended choice fits', 'recommendation');
+  has(questions, 'each option by what it enables, postpones or rules out', 'consequences');
+  has(questions, 'before each actor, ask with the native question tool', 'interactive consent');
+  has(questions, 'A clear answer in chat counts as an answer too', 'chat consent');
+  has(questions, 'cannot scroll. Each question is one short Spanish sentence', 'form size');
+  has(questions, 'at most 30 characters, options have a one-sentence description', 'form limits');
+  has(questions, 'recommended option comes first and ends with ` (Recomendada)`', 'option order');
+  has(questions, 'right before the question, never inside the form', 'context placement');
+
+  const closing = section(7);
+  has(closing, 'Close in the same turn with one Spanish reply for the route actually taken', 'single close');
+  has(closing, 'Lead with what the user can now do or what prevented delivery', 'delivery');
+  has(closing, 'approach and key decisions through their consequences', 'rationale');
+  has(closing, "last actor's result, actual checks and remaining limits", 'closing evidence');
+  has(closing, 'State the independent Verify result or say if no independent Verify ran', 'verification');
+  has(closing, 'Do not replay the phases', 'synthesis');
+
   assert.doesNotMatch(orchestrator, /zero token|no token cost|prevents? compaction/i, 'N2');
   assert.equal(AGENTS.some(name => /report/.test(name)), false, 'N1: no reporting agent');
   const routeActors = ['explore', 'risk', 'plan', 'propose', 'spec', 'design', 'tasks', 'apply', 'verify'];
