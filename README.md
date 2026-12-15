@@ -167,11 +167,19 @@ En OpenCode, el comando `/ship` (`commands/ship.md`) es la entrada que solo carg
 la skill contiene el procedimiento, está oculta para el modelo y se usa solo si la pedís.
 `/ship` autoriza publicar ese cambio; pedir un borrador con `mdd-pr-body` no.
 
-Además, el orquestador resuelve una sola vez por ejecución las skills relevantes: las que nombrás,
-las de `AGENTS.md` o `.atl/skill-registry.md` y las que tenga instaladas el host. Las anota en el
+Además, el orquestador resuelve una sola vez por ejecución las skills relevantes. Si no indicás
+una ruta, prioriza las del proyecto (incluido `AGENTS.md`), luego las del host y por último las
+copias privadas de MDD. `.atl/skill-registry.md` ayuda a encontrarlas, pero no reemplaza al
+`SKILL.md` original. Las anota en el
 Scope del run file (`- Skills: <ruta> (<actores>)`) y les pasa a los actores la ruta exacta de cada
 `SKILL.md`; cada actor las lee antes de empezar y reporta cuáles cargó. Las skills de las funciones
 aparte (`mdd-grill`, `mdd-pr-body`, `mdd-judgment-day`, `mdd-ship`) las usa solo el orquestador.
+
+MDD incluye `work-unit-commits`, `skill-creator` y `skill-registry` sin depender de Gentle AI.
+Las copias viven dentro del paquete instalado y no reemplazan skills del host con esos nombres.
+Pedile a MDD que actualice `.atl/skill-registry.md` para regenerar el índice del checkout: no se
+escribe durante la instalación ni al iniciar una ejecución. Planificar commits no autoriza
+prepararlos con `git add`, crearlos ni publicarlos.
 
 ## Contratos y herramientas
 

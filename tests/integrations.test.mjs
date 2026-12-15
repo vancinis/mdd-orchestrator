@@ -86,6 +86,26 @@ function seedConfig(w, text) {
   fs.writeFileSync(w.configFile, text);
 }
 
+test('CodeGraph review and external status explain activation without applying or initializing', t => {
+  const w = world(t);
+  const e = engine(w);
+  const initial = inspect(e.deps);
+  const queued = offer(initial, 'codegraph', 'install');
+  assert.match(reviewOf(queued, e.deps).notes.join(' '), /reiniciar OpenCode.*agentes de MDD/);
+  assert.equal(tool(inspect(e.deps), 'codegraph').state, 'absent');
+  assert.equal(fs.existsSync(w.configFile), false);
+
+  const external = JSON.stringify({ mcp: { servers: { graph: { type: 'local', command: ['codegraph', 'serve', '--mcp'] } } } });
+  seedConfig(w, external);
+  const status = tool(inspect(e.deps), 'codegraph');
+  assert.equal(status.state, 'external');
+  assert.equal(status.connected.value, 'not-tested');
+  assert.match(status.notices.join(' '), /reiniciar OpenCode.*agentes de MDD/);
+  assert.equal(readConfig(w), external);
+  assert.equal(fs.existsSync(join(w.project, '.codegraph')), false);
+  assert.deepEqual(e.calls, { fetch: [], run: [], extract: 0 });
+});
+
 test('inspect is read-only: absent state, reviewable offers, Context7 remote without update, no subprocess or network', t => {
   const w = world(t);
   const e = engine(w);
@@ -151,6 +171,7 @@ test('install order, registrations, provenance and replay: Context7, Engram, Cod
   // Replay: nothing is offered and an explicit replay reports unchanged without network or writes.
   const after = inspect(e.deps);
   assert.deepEqual(after.tools.map(x => x.state), ['external', 'managed', 'managed']);
+  assert.match(tool(after, 'codegraph').notices.join(' '), /reiniciar OpenCode.*agentes de MDD/);
   assert.equal(tool(after, 'engram').version, '1.2.3');
   assert.equal(tool(after, 'engram').offers.length, 0);
   const fetches = e.calls.fetch.length, before = readConfig(w);

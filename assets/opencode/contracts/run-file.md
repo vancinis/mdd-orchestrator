@@ -51,6 +51,7 @@ updated: 2026-11-02
 
 - State: ready to apply · I2 `i2-domain-check/`
 - Next: dispatch `mdd-apply` for T3 with `i2-domain-check/01-plan.md`
+- Evidence target: R3 — submit an address on a blocked domain; reject it without sending.
 - Blockers: None.
 - Last verified: I1 at `abc1234` ([Verify](20261102-email-validation/04-verify.md)).
 - Freshness: I1 syntax tests still valid; domain behavior pending I2 checks.
@@ -110,6 +111,13 @@ updated: 2026-11-02
   blockers with owner/action; last verified scope/state, revision/local edits and evidence link
   (or `not verified yet`); valid, stale and pending evidence with recheck. Link details; compaction
   uses the whole section or an explicit reread marker, never a partial copy.
+- On medium or high, when priorities change or a blocker changes the next action, put one
+  `Evidence target` line next to `Next`: name the unmet approved scenario or requirement and the
+  observable check the next action would enable. Use that check to choose the next action, not to
+  justify a queued task. Keep preparatory work only if it is a concrete prerequisite for the check.
+  If no authorized action advances acceptance, record the blocker, owner and missing evidence
+  instead of opening adjacent work. Local evidence does not clear external gates. Do not add a
+  line for routine handoffs; drop it when that evidence is satisfied or no longer relevant.
 - Maintain Acceptance, Plan, Decisions, Verification and Limits in place. Keep stable R/S/D/T
   IDs; append new IDs and mark replacements `(superseded by <ID>, I<n>)`. Log one linked line
   per entry, prefixed with the iteration, about 200 characters (not a cap).

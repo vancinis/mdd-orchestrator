@@ -65,6 +65,60 @@ test('init installs only owned assets, preserves user files and is byte-idempote
   assert.equal(second.created, 0); assert.equal(second.unchanged, first.created); assert.deepEqual(snapshot(root), installed);
 });
 
+test('setup and update keep independent same-name skills and run refresh from the private package', t => {
+  const root = fixture(t);
+  const prefix = join(root, 'mdd/node_modules/my-driven-development/assets/opencode/skills');
+  const ids = ['work-unit-commits', 'skill-creator', 'skill-registry'];
+  const foreign = new Map();
+  for (const id of ids) {
+    const dir = join(root, 'skills', id);
+    fs.mkdirSync(dir, { recursive: true });
+    const skill = join(dir, 'SKILL.md');
+    const sibling = join(dir, 'user-notes.txt');
+    foreign.set(skill, id === 'skill-registry'
+      ? fs.readFileSync(join(prefix, id, 'SKILL.md'))
+      : Buffer.from(`Independent ${id}\r\n`));
+    foreign.set(sibling, Buffer.from(`User notes for ${id}\r\n`));
+  }
+  for (const [path, bytes] of foreign) fs.writeFileSync(path, bytes);
+  const checkout = join(root, 'fixture-checkout');
+  fs.mkdirSync(checkout);
+  const registry = join(checkout, '.atl/skill-registry.md');
+  const ledger = join(root, 'mdd/setup-assets.json');
+  let prior;
+  for (const update of [false, true]) {
+    const plan = planProject(root, update).map(file => file.name);
+    for (const id of ids) assert.ok(!plan.some(name => name.startsWith(`skills/${id}/`)), id);
+    initProject(root, update);
+    const recorded = fs.readFileSync(ledger);
+    for (const id of ids) assert.ok(!Object.keys(JSON.parse(recorded)).some(name => name.startsWith(`skills/${id}/`)), id);
+    if (prior) assert.deepEqual(recorded, prior);
+    prior = recorded;
+    for (const [path, bytes] of foreign) assert.deepEqual(fs.readFileSync(path), bytes, path);
+    assert.ok(!fs.existsSync(join(root, '.atl/skill-registry.md')));
+    assert.ok(!fs.existsSync(registry));
+  }
+  const orchestrator = fs.readFileSync(join(root, 'agents/mdd-orchestrator.md'), 'utf8');
+  assert.match(orchestrator, /mdd\/node_modules\/my-driven-development\/assets\/opencode\/skills/);
+  const result = spawnSync(process.execPath, [join(prefix, 'skill-registry/assets/refresh.mjs'), '--cwd', checkout], {
+    cwd: checkout, encoding: 'utf8', timeout: 10_000,
+  });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stderr);
+  const index = fs.readFileSync(registry, 'utf8');
+  for (const id of ids.slice(0, 2)) {
+    const row = index.split('\n').find(line => line.startsWith(`| ${id} |`));
+    assert.ok(row, `missing package row for ${id}`);
+    const [, , scope, path] = row.slice(2, -2).split(' | ');
+    assert.equal(scope, 'package');
+    assert.equal(path.replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code))),
+      join(prefix, id, 'SKILL.md'));
+  }
+  assert.doesNotMatch(index, /\| skill-registry \|/);
+  assert.match(fs.readFileSync(join(prefix, 'skill-creator/SKILL.md'), 'utf8'), /references\/skill-style-guide\.md/);
+  assert.ok(fs.readFileSync(join(prefix, 'skill-creator/references/skill-style-guide.md'), 'utf8').trim());
+});
+
 test('installed agents are composed with their contracts expanded and skills are copied verbatim', t => {
   const root = fixture(t);
   initProject(root);
@@ -114,6 +168,19 @@ test('installed run guidance carries checkpoints, iteration layout and record-re
   }
   assert.match(readAgent('mdd-verify'), /runs\/<id>\/evidence\//);
   assert.doesNotMatch(readAgent('mdd-verify'), /runs\/<id>\/probes\//);
+});
+
+test('installed Now guidance anchors priority changes to observable acceptance', t => {
+  const root = fixture(t);
+  initProject(root);
+  const coordinator = fs.readFileSync(join(root, 'agents/mdd-orchestrator.md'), 'utf8')
+    .replace(/\s+/g, ' ');
+  assert.match(coordinator, /On medium or high, when priorities change or a blocker changes the next action, put one `Evidence target` line next to `Next`/);
+  assert.match(coordinator, /unmet approved scenario or requirement and the observable check the next action would enable/);
+  assert.match(coordinator, /Use that check to choose the next action, not to justify a queued task/);
+  assert.match(coordinator, /Keep preparatory work only if it is a concrete prerequisite for the check/);
+  assert.match(coordinator, /If no authorized action advances acceptance, record the blocker, owner and missing evidence/);
+  assert.match(coordinator, /Do not add a line for routine handoffs/);
 });
 
 test('installed Apply preserves bounded integration and evidence guidance', t => {
@@ -389,6 +456,39 @@ test('installed reporting guidance explains results, continues without pausing a
     P13: 'independently checks requirements, scenarios, tasks',
   };
   for (const [id, anchor] of Object.entries(anchors)) has(orchestrator, anchor, id);
+
+  const section = number => orchestrator.split(`## ${number}. `)[1]?.split(`## ${number + 1}. `)[0] ?? '';
+  has(section(3), 'what you understood, the level and the next actor', 'opening');
+  const reporting = section(6);
+  has(reporting, "Lead with what the result means for the user's request", 'conclusion');
+  has(reporting, 'state your recommendation, why, and what the evidence does not yet support', 'decision');
+  has(reporting, 'Otherwise lead with the concrete change or finding', 'progress');
+  has(reporting, 'reports and the run file as evidence, not as an outline', 'evidence');
+  has(reporting, 'progress commentary and the following reply as one conversation', 'continuity');
+  has(reporting, 'add the new result or consequence without repeating the setup', 'new information');
+  has(reporting, 'practical meaning before an internal label', 'labels');
+  has(reporting, 'On resumption, at a stage change or when asked what remains', 'orientation');
+  has(reporting, 'distinguish the next step from the remaining scope', 'remaining work');
+
+  const questions = section(5);
+  has(questions, 'a decision the user owns', 'ownership');
+  has(questions, 'preceding chat message, explain why the recommended choice fits', 'recommendation');
+  has(questions, 'each option by what it enables, postpones or rules out', 'consequences');
+  has(questions, 'before each actor, ask with the native question tool', 'interactive consent');
+  has(questions, 'A clear answer in chat counts as an answer too', 'chat consent');
+  has(questions, 'cannot scroll. Each question is one short Spanish sentence', 'form size');
+  has(questions, 'at most 30 characters, options have a one-sentence description', 'form limits');
+  has(questions, 'recommended option comes first and ends with ` (Recomendada)`', 'option order');
+  has(questions, 'right before the question, never inside the form', 'context placement');
+
+  const closing = section(7);
+  has(closing, 'Close in the same turn with one Spanish reply for the route actually taken', 'single close');
+  has(closing, 'Lead with what the user can now do or what prevented delivery', 'delivery');
+  has(closing, 'approach and key decisions through their consequences', 'rationale');
+  has(closing, "last actor's result, actual checks and remaining limits", 'closing evidence');
+  has(closing, 'State the independent Verify result or say if no independent Verify ran', 'verification');
+  has(closing, 'Do not replay the phases', 'synthesis');
+
   assert.doesNotMatch(orchestrator, /zero token|no token cost|prevents? compaction/i, 'N2');
   assert.equal(AGENTS.some(name => /report/.test(name)), false, 'N1: no reporting agent');
   const routeActors = ['explore', 'risk', 'plan', 'propose', 'spec', 'design', 'tasks', 'apply', 'verify'];
