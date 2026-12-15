@@ -23,6 +23,11 @@ test('R06: pack failures report bounded subprocess metadata', () => {
 });
 
 const SHIP = ['skills/mdd-ship/SKILL.md', 'commands/ship.md'];
+const SETUP_PROJECT = [
+  'skills/mdd-setup-project/SKILL.md',
+  'skills/mdd-setup-project/references/templates-and-sensors.md',
+  'commands/setup-project.md',
+];
 const PRIVATE_SKILLS = [
   'skills/work-unit-commits/SKILL.md', 'skills/work-unit-commits/NOTICE',
   'skills/skill-creator/SKILL.md', 'skills/skill-creator/NOTICE', 'skills/skill-creator/references/skill-style-guide.md',
@@ -49,7 +54,7 @@ test('package dry-run includes runnable build and exact owned assets without pri
     const file = `assets/opencode/skills/mdd-explain/${suffix}`;
     assert.ok(MDD_ASSETS.includes(file), file); assert.ok(files.includes(file), file);
   }
-  for (const name of SHIP) {
+  for (const name of [...SHIP, ...SETUP_PROJECT]) {
     const file = `assets/opencode/${name}`;
     assert.ok(MDD_ASSETS.includes(file), file); assert.ok(files.includes(file), file);
   }
@@ -60,7 +65,13 @@ test('package dry-run includes runnable build and exact owned assets without pri
     assert.ok(!MDD_ASSETS.includes(file), `${file} must not be installed into host skills`);
   }
   const setupScripts = ['scripts/setup.mjs'];
-  for (const file of [...MDD_PACKAGED_ASSETS, ...setupScripts, 'dist/cli.js', 'dist/opencode-plugin.js', 'dist/judgment-day.js', 'dist/setup.js', 'dist/setup-ui.js', 'dist/doctor.js', 'dist/version-probe.js', 'package.json', 'README.md']) assert.ok(files.includes(file), file);
+  for (const file of [
+    ...MDD_PACKAGED_ASSETS,
+    ...setupScripts,
+    'dist/cli.js', 'dist/opencode-plugin.js', 'dist/judgment-day.js',
+    'dist/skill-scanner.js', 'dist/skill-provenance.js', 'dist/skill-quarantine.js', 'dist/setup-project.js',
+    'dist/setup.js', 'dist/setup-ui.js', 'dist/doctor.js', 'dist/version-probe.js', 'package.json', 'README.md',
+  ]) assert.ok(files.includes(file), file);
   assert.ok(files.every(file => file === 'package.json' || file === 'README.md' || MDD_PACKAGED_ASSETS.includes(file) || setupScripts.includes(file) || /^dist\/[^/]+\.(?:js|d\.ts)$/.test(file)), files.join('\n'));
   assert.ok(files.every(file => !/node_modules|\.mdd\/|mdd\.config\.json|\.env|^tests\/|^src\//.test(file)));
   const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
@@ -94,7 +105,7 @@ test('probe contract: assets and packaged operations expose the managed set from
   const expected = MDD_ASSETS.map(name => installedName(name));
   assert.deepEqual(assets.slice(0, expected.length).map(file => file.path), expected);
   assert.deepEqual(assets.slice(expected.length).map(file => file.path), [LOADER_PATH, PRIVATE_IGNORE_PATH]);
-  for (const name of SHIP) assert.ok(assets.some(file => file.path === name), name);
+  for (const name of [...SHIP, ...SETUP_PROJECT]) assert.ok(assets.some(file => file.path === name), name);
   for (const name of MDD_ASSETS) assert.equal(assets.find(file => file.path === installedName(name)).content, installedAsset(root, name).content);
   assert.ok(assets.every(file => typeof file.content === 'string') && !assets.some(file => file.path === 'cli.json'));
   assert.doesNotMatch(assets.find(file => file.path.startsWith('agents/')).content, /mdd:include/);

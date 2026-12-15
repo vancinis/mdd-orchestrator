@@ -48,8 +48,8 @@ sistemas imprime la línea `export` para tu perfil de shell. Abrí una terminal 
 | Ubicación bajo la raíz de OpenCode | Propósito |
 |---|---|
 | `agents/mdd-*.md` | Los 14 agentes, con los contratos ya incluidos |
-| `skills/mdd-cleanup`, `mdd-doc`, `mdd-pr-body`, `mdd-judgment-day`, `mdd-grill`, `mdd-explain`, `mdd-ship` | Skills de MDD |
-| `commands/ship.md` | Comando `/ship` de OpenCode |
+| `skills/mdd-cleanup`, `mdd-doc`, `mdd-pr-body`, `mdd-judgment-day`, `mdd-grill`, `mdd-explain`, `mdd-ship`, `mdd-setup-project` | Skills de MDD |
+| `commands/ship.md` y `commands/setup-project.md` | Comandos `/ship` y `/setup-project` de OpenCode |
 | `plugins/mdd.ts` | Cargador del plugin |
 | `mdd/mdd.config.json` | Configuración global |
 | `mdd/package.json`, `mdd/node_modules`, `mdd/packages/` | El paquete instalado (la versión activa) y sus tarballs |
@@ -221,9 +221,9 @@ mdd-ai doctor
 
 Solo lectura. Revisa Node, el paquete instalado, el build, las dependencias, que los agentes y
 skills instalados coincidan con el paquete, el cargador, si hay una versión más nueva y que la
-configuración sea válida. Agrega un único control informativo de integraciones opcionales, sin red
-ni subprocesos: no abre bases de datos ni consulta `codegraph_status`, y su estado nunca cambia si el
-núcleo está listo. Suma tres controles del gestor: `version-manager`, `active-version`
+configuración sea válida. Suma controles informativos locales y sin red ni subprocesos: `project-skills`
+(estado de `.agents/skills.lock.json` en el workspace actual) e integraciones opcionales (no abre
+bases de datos ni consulta `codegraph_status`), cuyo estado nunca cambia si el núcleo está listo. Suma tres controles del gestor: `version-manager`, `active-version`
 (cambio interrumpido, bloqueo vivo o modificación externa del paquete) y `available-versions`
 (avisa de versiones más nuevas; **no instala nada**). Consulta el origen con un tope de 15 s (las
 consultas normales de `versions` y `use` esperan hasta 60 s) y, si no responde, lo dice y muestra
@@ -610,3 +610,24 @@ cancelás, volvés atrás o se cierra la entrada, no se descarga, escribe ni eje
   borres a mano.
 - **Judgment Day no cambia.** Los jueces siguen leyendo solo con `mdd_jd_inspect`; las
   integraciones no amplían ningún permiso.
+
+## Contexto de proyecto (`/setup-project`)
+
+```powershell
+mdd-ai setup-project --audit     # auditoría de solo lectura (salidas 0, 1 o 2)
+mdd-ai setup-project --dry-run   # previsualiza AGENTS.md, .agents/skills/ y lockfile sin escribir
+mdd-ai setup-project --refresh   # reconcilia drift o cambios manuales y refirma .agents/skills.lock.json
+```
+
+- **Tier 0 local sin conexión por defecto.** `/setup-project` sintetiza un `AGENTS.md` compacto y
+  hasta 3 skills en `.agents/skills/` desde el análisis local del repositorio y la entrevista con
+  el propietario.
+- **Confianza estricta en `.agents/skills.lock.json`.** Toda ejecución de `mdd-apply`, `mdd-verify`,
+  `mdd-plan` o `mdd-tasks` verifica hashes SHA-256, `treeDigest`, árbol completo y reglas de
+  bloqueo antes de inyectar skills; cualquier archivo sin firmar o alterado falla en cerrado hasta
+  ejecutar `--refresh`.
+- **Fuentes externas (Tier 1 y Tier 2) deshabilitadas por defecto.** El allowlist curado de Tier 1
+  vive fuera del proyecto en `<raíz OpenCode>/mdd/skill-allowlist.json` (solo commits SHA fijados);
+  cualquier candidato externo pasa por cuarentena aislada en `mdd/quarantine/` y revisión humana.
+- **Compatibilidad sin symlinks.** `--cross-agent` usa `none` por defecto, o `claude-pointer` /
+  `claude-mirror` con hashes sellados en `.agents/skills.lock.json`.

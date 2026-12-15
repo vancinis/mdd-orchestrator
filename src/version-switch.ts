@@ -216,10 +216,10 @@ function assetPathOk(path: string): string {
   return path;
 }
 
-/** Managed removals fail closed outside this allow-list; the only managed command is commands/ship.md. */
+/** Managed removals fail closed outside this allow-list; the only managed commands are commands/ship.md and commands/setup-project.md. */
 function managedPath(path: string): boolean {
   return /^agents\/mdd-[A-Za-z0-9._-]+\.md$/.test(path) || /^skills\/mdd-[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+)+$/.test(path)
-    || path === 'plugins/mdd.ts' || path === 'mdd/.gitignore' || path === 'commands/ship.md';
+    || path === 'plugins/mdd.ts' || path === 'mdd/.gitignore' || path === 'commands/ship.md' || path === 'commands/setup-project.md';
 }
 
 // ---------------------------------------------------------------- types

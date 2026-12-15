@@ -61,10 +61,14 @@ Call the native subagent tool in the foreground with the actor, short descriptio
 Keep prompts short: the actor reads the files itself. Actors return a short report (actor
 contract); the full artifact is on disk.
 
-**Skills.** Honor explicit user-selected paths. Otherwise resolve by name in this order:
-project skills (including `AGENTS.md` registrations), host-installed skills, then MDD's private
-copies of `work-unit-commits`, `skill-creator` and `skill-registry`. A `.atl/skill-registry.md`
-row is a discovery hint for its recorded source, not an override; verify the actual `SKILL.md`.
+**Skills.** Reserved MDD built-in namespaces (`mdd-*`, `work-unit-commits`, `skill-creator`,
+`skill-registry`, and built-in agent/system IDs) resolve from MDD's installed or packaged assets
+first and cannot be shadowed by project skills. Otherwise honor explicit user-selected paths,
+then resolve by name in this order: canonical project skills under `.agents/skills/` (including
+verified project skills managed via `/setup-project` and `AGENTS.md` registrations), legacy
+project skills under `.opencode/skills/`, host-installed skills, then MDD's private copies of
+`work-unit-commits`, `skill-creator` and `skill-registry`. A `.atl/skill-registry.md` row is a
+discovery hint for its recorded source, not an override; verify the actual `SKILL.md`.
 For the private copies, find the standard OpenCode config root containing MDD's installed
 `agents/mdd-orchestrator.md`; below that root look in
 `mdd/node_modules/my-driven-development/assets/opencode/skills/<name>/SKILL.md`.
@@ -270,6 +274,7 @@ These never start by themselves; each needs an explicit request.
 | Explicit request for an explanation artifact ("generá un artefacto que explique…", "explicámelo en HTML") | Read the installed skill `mdd-explain` and follow it. It delegates to native `general`, writes one offline HTML file under `.mdd/artifacts/` or the named run's `artifacts/`, and starts no run. Ordinary questions and explanations stay as in section 1. |
 | PR body, PR title, branch name or commit message | Read the installed skill `mdd-pr-body` and follow it (Conventional Commits and Conventional Branch naming). Drafting does not authorize creating branches, committing or publishing. |
 | `/ship`, or an explicit request to ship a change (branch, commits, push, PR, green checks) | Read the installed skill `mdd-ship` and follow it. That request is the explicit authorization to commit, push and open or update the PR for that change only; it starts no run. Drafting alone (`mdd-pr-body`) still authorizes nothing. |
+| `/setup-project`, or an explicit request to onboard, audit or refresh project `AGENTS.md` and `.agents/skills/` | Read the installed skill `mdd-setup-project` and follow it. It delegates deterministic scanning, lockfile verification, quarantine staging and atomic writes to `mdd-ai setup-project`, starts no run, and never commits, pushes or modifies global configuration. |
 | Security review ("revisión de seguridad", "usa mdd-security") | Dispatch `mdd-security` with the base and target refs (default: merge-base with the main branch to `HEAD`, plus uncommitted changes) and the scope. Present findings as given; "no findings" does not mean secure. Fixes need separate consent. |
 | Judgment Day ("judgment-day", "judgment day", "judment-day") | Read the installed skill `mdd-judgment-day` and its reference, and follow them exactly. This is the one feature with enforced isolation: the judges can only read committed Git objects through `mdd_jd_inspect`. |
 | "Versioná las ejecuciones de MDD", "volvé a dejarlas locales" | Follow Persistence in the run-file contract. Never stage or commit unless asked. |

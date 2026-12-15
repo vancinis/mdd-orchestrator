@@ -47,8 +47,8 @@ test('documented commands and flags exist in the CLI sources', () => {
     assert.ok(docs.includes(command), `docs do not mention ${command}`);
   }
   // Every `mdd-ai <command>` the docs show must be a command the router knows.
-  const known = new Set(['use', 'versions', 'link', 'setup', 'update', 'doctor', 'config', 'profile']);
-  for (const [, name] of docs.matchAll(/`mdd-ai ([a-z]+)/g)) assert.ok(known.has(name), `docs mention unknown command mdd-ai ${name}`);
+  const known = new Set(['use', 'versions', 'link', 'setup', 'setup-project', 'update', 'doctor', 'config', 'profile']);
+  for (const [, name] of docs.matchAll(/`mdd-ai ([a-z-]+)/g)) assert.ok(known.has(name), `docs mention unknown command mdd-ai ${name}`);
 });
 
 test('the documented recovery command matches the manager entry path', () => {
@@ -381,4 +381,28 @@ test('user docs and AGENTS.md distinguish the /ship command from the mdd-ship sk
     assert.ok(read(path).includes('`/ship`'), `${path} lacks the OpenCode command`);
   }
   assert.ok(read('docs/installation.md').includes('`commands/ship.md`'), 'installation lacks the installed path');
+});
+
+test('workflow and actor contracts enforce reserved skill precedence, .agents/skills/ priority, and fail-closed locked skills', () => {
+  const workflow = read('assets/opencode/contracts/workflow.md').replace(/\s+/g, ' ');
+  assert.match(workflow, /Reserved MDD built-in namespaces[\s\S]*cannot be shadowed by project skills/);
+  assert.match(workflow, /canonical project skills under `\.agents\/skills\/`[\s\S]*legacy project skills under `\.opencode\/skills\/`/);
+  assert.match(workflow, /\/setup-project/);
+
+  const actor = read('assets/opencode/contracts/actor.md').replace(/\s+/g, ' ');
+  assert.match(actor, /verified\/locked project skill[\s\S]*stop and report `blocked`/);
+  assert.match(actor, /unreadable non-locked optional hint does not stop the work/);
+});
+
+test('docs, workflow, and AGENTS.md document /setup-project, mdd-setup-project, mdd-ai setup-project, and .agents/skills.lock.json', () => {
+  for (const path of ['README.md', 'docs/installation.md', 'docs/architecture.md', 'AGENTS.md', 'assets/opencode/contracts/workflow.md']) {
+    assert.ok(read(path).includes('/setup-project'), `${path} lacks /setup-project`);
+    assert.ok(read(path).includes('mdd-setup-project'), `${path} lacks mdd-setup-project`);
+  }
+  for (const path of ['README.md', 'docs/installation.md', 'docs/architecture.md']) {
+    assert.ok(read(path).includes('mdd-ai setup-project'), `${path} lacks mdd-ai setup-project`);
+    assert.ok(read(path).includes('.agents/skills.lock.json'), `${path} lacks .agents/skills.lock.json`);
+  }
+  assert.ok(read('docs/installation.md').includes('commands/setup-project.md'), 'installation.md lacks commands/setup-project.md');
+  assert.ok(read('README.md').includes('commands/setup-project.md'), 'README.md lacks commands/setup-project.md');
 });
