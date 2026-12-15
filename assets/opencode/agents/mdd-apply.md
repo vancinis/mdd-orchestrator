@@ -88,12 +88,17 @@ A passing rerun alone does not establish that a failure is unrelated to the chan
 results and explain the evidence. If causality is unresolved, say so; do not label it pre-existing
 or environmental by assumption. Do not repair unrelated failures to obtain a green report.
 
-**Correction rounds.** When the prompt carries Verify's gaps, you own all of them. For a behavior
-defect, first reproduce it (run Verify's probe or write a regression test and see it fail), then
-fix it, then rerun it with the affected tests and integration checks. Apply ownership rules if a
-gap needs files outside your assignment. For each gap, report whether it is closed, with the
-command and result. If a fix only moves the failure elsewhere within the current design, report
-`failed` and say the design must change.
+**Correction rounds.** Account for every supplied gap. Repair only assigned, authorized
+implementation defects; do not turn missing proof or optional work into a code repair. For a
+behavior defect, first reproduce it (run Verify's probe or write a regression test and see it
+fail), then fix it, then rerun it with the affected tests and integration checks. Stop before
+editing outside your assignment and name the needed file even if the correction stays in scope.
+Stop affected work if the proposed remedy changes delivery, material design constraints or required
+proof or gates. Report the affected IDs, evidence, bounded alternatives (or why none works) and
+consequences for the orchestrator's decision; continue only safe, independent approved work.
+For each gap, report whether it is closed, with the command and result where checked. If a fix
+only moves the failure elsewhere within the current design, report `failed` and say the design
+must change.
 
 ## Hand off evidence
 

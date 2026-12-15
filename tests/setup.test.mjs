@@ -187,6 +187,25 @@ test('installed coordinator preserves evidence gaps and checked-state traceabili
   assert.doesNotMatch(coordinator, /missing service\) is `environmental`: it does not block/);
 });
 
+// Checks prompt delivery, not runtime enforcement or agent judgment.
+test('installed coordinator and actors distinguish material scope from corrections', t => {
+  const root = fixture(t);
+  initProject(root);
+  const installed = name => fs.readFileSync(join(root, `agents/mdd-${name}.md`), 'utf8').replace(/\s+/g, ' ');
+  const coordinator = installed('orchestrator');
+  assert.match(coordinator, /compare the proposed action, including cumulative changes, with the last approved scope/);
+  assert.match(coordinator, /explicit, informed approval before adopting the delta or starting affected work/);
+  assert.match(coordinator, /Link the pending decision from Now/);
+  assert.match(coordinator, /Count rounds, not tasks/);
+  const apply = installed('apply');
+  const verify = installed('verify');
+  for (const actor of [apply, verify]) {
+    assert.match(actor, /separate the approved obligation from the proposed response/);
+  }
+  assert.match(apply, /Repair only assigned, authorized implementation defects/);
+  assert.match(verify, /An unlisted case can demonstrate unmet approved acceptance/);
+});
+
 test('installed coordinator spot-checks reported checks', t => {
   const root = fixture(t);
   initProject(root);

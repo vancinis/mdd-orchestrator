@@ -122,6 +122,11 @@ Only decisions the user alone can make, each with why it matters and two to four
 options. Omit the section when there are none. Never ask for approval to continue.
 ```
 
+In existing Gaps and Acceptance and decisions entries, separate the approved obligation from the
+proposed response. Where relevant, give affected IDs and evidence, whether approved acceptance is
+unmet or proof is missing, the proposed delta and its impact on work or gates, and the next
+owner/action. Severity and cause do not decide acceptance or authorize a change.
+
 Include `## Record` in the report for every run-route result, not for standalone security or
 Judgment Day. If known, give your session ID; otherwise the orchestrator keeps the dispatch
 identity. Record deltas, not the artifact; reference unchanged IDs and don't repeat row lists
