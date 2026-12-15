@@ -30,6 +30,8 @@ test('native-root-xdg-home-and-extra-config-directory-semantics', t => {
   assert.equal(paths.manifestPath, join(paths.ownedRoot, 'setup-assets.json'));
   assert.equal(paths.packagesRoot, join(paths.ownedRoot, 'packages'));
   assert.equal(paths.binRoot, join(paths.ownedRoot, 'bin'));
+  assert.equal(paths.skillAllowlistPath, join(paths.ownedRoot, 'skill-allowlist.json'));
+  assert.equal(paths.quarantineRoot, join(paths.ownedRoot, 'quarantine'));
   const unrelated = { APPDATA: join(root, 'appdata'), OPENCODE_TEST_HOME: join(root, 'test-home'), OPENCODE_CONFIG_DIR: join(root, 'extra') };
   assert.deepEqual(installationPaths({ home, env: { ...options.env, ...unrelated } }), paths);
   assert.equal(installationPaths({ home, env: unrelated }).configRoot, join(home, '.config', 'opencode'));
@@ -130,5 +132,7 @@ test('global paths are not reachable through a workspace-scoped MDD path', t => 
   saveGlobalSettings(defaultSettings(), options);
   assert.throws(() => scopedPath(workspace, paths.settingsPath), /outside/);
   assert.throws(() => scopedPath(workspace, paths.ownedRoot, true), /outside/);
+  assert.throws(() => scopedPath(workspace, paths.skillAllowlistPath), /outside/);
+  assert.throws(() => scopedPath(workspace, paths.quarantineRoot, true), /outside/);
   assert.deepEqual(fs.readdirSync(workspace), []);
 });

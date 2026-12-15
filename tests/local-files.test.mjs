@@ -17,7 +17,7 @@ function seed(t, content = '{"state":"committed"}') {
 
 test('only the fixed MDD files are reachable', t => {
   const { files } = seed(t, null);
-  assert.deepEqual([...LOCAL_NAMES], ['mdd.config.json', 'mdd/setup-assets.json', 'mdd/integrations/manifest.json']);
+  assert.deepEqual([...LOCAL_NAMES], ['mdd.config.json', 'mdd/setup-assets.json', 'mdd/integrations/manifest.json', 'mdd/skill-allowlist.json']);
   for (const name of ['../outside.json', '.mdd/telemetry.jsonl', 'mdd/other.json', 'package.json']) {
     assert.throws(() => files.read(name, 100), name);
     assert.throws(() => files.update(name, () => '{}', 100), name);
@@ -104,6 +104,7 @@ test('links are refused: a linked parent directory, a hardlinked file and a link
   t.after(() => fs.rmSync(outside, { recursive: true, force: true }));
   fs.symlinkSync(outside, join(directory, 'mdd'), process.platform === 'win32' ? 'junction' : 'dir');
   assert.throws(() => files.update('mdd/setup-assets.json', () => '{}', 100));
+  assert.throws(() => files.update('mdd/skill-allowlist.json', () => '{}', 100));
   assert.deepEqual(fs.readdirSync(outside), []);
   const target = join(outside, 'protected');
   fs.writeFileSync(target, 'protected');
@@ -114,4 +115,13 @@ test('links are refused: a linked parent directory, a hardlinked file and a link
   const linkedRoot = join(directory, 'linked-root');
   fs.symlinkSync(outside, linkedRoot, process.platform === 'win32' ? 'junction' : 'dir');
   assert.throws(() => new LocalFiles(linkedRoot).update(NAME, () => '{}', 100));
+});
+
+test('the global skill allowlist is stored atomically at its fixed path without leftover lock', t => {
+  const { directory, files } = seed(t, null);
+  const name = 'mdd/skill-allowlist.json';
+  assert.equal(files.read(name, 4096), undefined);
+  files.update(name, () => '{"schemaVersion":1,"repos":[]}\n', 4096);
+  assert.equal(files.read(name, 4096), '{"schemaVersion":1,"repos":[]}\n');
+  assert.deepEqual(fs.readdirSync(join(directory, 'mdd')), ['skill-allowlist.json']);
 });
