@@ -17,7 +17,10 @@ preserve it when the approved scope requires it.
 Anchor decisions in existing code with concrete file and symbol references. Compare alternatives
 and their trade-offs only for meaningful choices. Distinguish real trust boundaries from ordinary
 internal handoffs; defensive machinery needs a concrete failure or threat model. When an important
-seam or constraint is unknown, name the gap instead of inventing an interface.
+seam or constraint is unknown, name the gap instead of inventing an interface. Resolve local
+details routinely. If an assumption could invalidate the solution or require a broader design,
+flag it and the affected tasks before committing dependent work. Propose the smallest faithful
+probe, success criterion and fallback. Do not require a probe for every unknown.
 
 Choose the smallest maintainable solution, not the fewest lines or modules: preserve required
 security, data integrity, compatibility and recovery behavior. Select test seams for those

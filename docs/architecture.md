@@ -136,13 +136,25 @@ flowchart TD
   M --> V
   H --> V
   V -- Sí --> OK(["completed"])
-  V -- "No, modo automático" --> FIX["Hasta 2 rondas de corrección:<br/>apply con los bloqueantes → verify"]
+  V -- "No, corrección automática autorizada" --> FIX["Hasta 2 rondas por causa compartida:<br/>apply con los bloqueantes → verify"]
   FIX --> V
   V -- "No, decide el usuario" --> CU(["closed-unverified<br/>con las brechas como límites"])
 ```
 
-Verify separa los hallazgos en bloqueantes y advertencias: solo los bloqueantes (y los requisitos
-incumplidos) abren rondas de corrección; las advertencias quedan como límites.
+Verify distingue la gravedad de un hallazgo del cumplimiento del pedido. Una advertencia que
+no incumple ningún requisito queda como límite. Para corregir un bloqueante o un requisito
+incumplido, la primera ronda automática requiere un arreglo autorizado. La segunda exige un
+avance comprobado: reemplazar un fallo por otro igual de grave o peor no alcanza. Si no hubo avance o
+quedan brechas tras la segunda, el usuario decide. Una regresión relacionada hereda el historial;
+un defecto independiente tiene su propio presupuesto. Si el vínculo es incierto, se busca
+evidencia antes de conceder otro presupuesto. Un check puntual no reemplaza la verificación
+del cambio combinado.
+
+Incluso dentro de un archivo asignado, Apply frena antes de ampliar materialmente el alcance
+o el riesgo. Si se puede cumplir el pedido original, lo termina y verifica sin ampliar el
+alcance. Si la ampliación es necesaria, el orquestador explica sus consecuencias y pide una
+aprobación específica: qué cambia, qué queda afuera y cómo se comprueba que terminó. El trabajo
+opcional queda para un pedido posterior; una brecha requerida no se da por resuelta.
 
 Después de cada actor, el orquestador explica en español qué produjo esa fase (qué se encontró,
 decidió, cambió o comprobó) a partir de su reporte corto y, en modo automático, sigue sin esperar
@@ -164,6 +176,8 @@ actor escribe solo su propio artefacto. Formato completo en
 verificado. Para retomar, empezá por el encabezado y esa sección, no por el historial. Si la
 ejecución es anterior y no tiene `## Now`, siguen sirviendo sus secciones y su registro, sin migrar
 el archivo ni mover artefactos.
+Los enlaces en `## Now` llevan a los límites de cada aprobación y al historial de corrección
+por causa. Confirmar la reanudación no aprueba una ampliación pendiente ni reinicia las rondas.
 
 En `medium` y `high`, si cambia la prioridad o un bloqueo obliga a cambiar el próximo paso,
 agregá junto a `Next` una sola línea `Evidence target`: el escenario aprobado pendiente y la

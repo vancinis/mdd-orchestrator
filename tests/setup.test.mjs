@@ -248,10 +248,49 @@ test('installed coordinator preserves evidence gaps and checked-state traceabili
   const coordinator = fs.readFileSync(join(root, 'agents/mdd-orchestrator.md'), 'utf8');
   assert.match(coordinator, /Verify remains optional on low/);
   assert.match(coordinator, /Do not automatically send evidence-only gaps to Apply/);
-  assert.match(coordinator, /affected integration checks/);
+  assert.match(coordinator, /affected integration\s+checks/);
   assert.match(coordinator, /Advisories[^\n]*never start a correction round/);
   assert.match(coordinator, /Record the checked revision and relevant uncommitted changes/);
   assert.doesNotMatch(coordinator, /missing service\) is `environmental`: it does not block/);
+});
+
+// Checks prompt delivery, not runtime enforcement or agent judgment.
+test('installed coordinator and actors distinguish material scope from corrections', t => {
+  const root = fixture(t);
+  initProject(root);
+  const installed = name => fs.readFileSync(join(root, `agents/mdd-${name}.md`), 'utf8').replace(/\s+/g, ' ');
+  const coordinator = installed('orchestrator');
+  const material = coordinator.split('**Material scope.**')[1]?.split('## 6.')[0] ?? '';
+  const correction = coordinator.split('## 7. Verify, correct and close')[1]?.split('**Resume.**')[0] ?? '';
+  const resume = coordinator.split('**Resume.**')[1]?.split('**Context notice.**')[0] ?? '';
+  assert.match(material, /compare the proposed action, including cumulative changes, with the last approved scope/);
+  assert.match(material, /explicit, informed approval before adopting the delta or starting affected work/);
+  assert.match(material, /A generic “continue” does not approve it\./);
+  assert.match(resume, /Confirmation to resume is not approval of a material proposal; apply section 5\./);
+  assert.match(correction, /Assess the combined change against current acceptance; a scoped pass cannot replace whole-change verification\./);
+  assert.match(coordinator, /Link the pending decision from Now/);
+  assert.match(correction, /Count rounds, not tasks/);
+  assert.match(correction, /A scoped Verify can start a repair for a demonstrated defect/);
+  const apply = installed('apply');
+  const implementation = apply.split('## Implement and integrate')[1]?.split('## Check the affected scope')[0] ?? '';
+  const verify = installed('verify');
+  for (const actor of [apply, verify]) {
+    assert.match(actor, /separate the approved obligation from the proposed response/);
+  }
+  assert.match(apply, /Repair only assigned, authorized implementation defects/);
+  assert.match(verify, /An unlisted case can demonstrate unmet approved acceptance/);
+  assert.match(implementation, /Stop affected work if the proposed remedy changes delivery, material design constraints or required proof or gates\./);
+  assert.match(implementation, /initial and correction assignments.*new material architecture or risk.*listed files/);
+  assert.match(material, /exclusions and an observable endpoint/);
+  assert.match(coordinator, /on approval retain its bounds in Decisions and link them from Now/);
+  assert.match(correction, /previously unattempted causal chain starts at round one of two/);
+  assert.match(correction, /Round two requires verified net progress/);
+  assert.match(correction, /compare blockers and unmet requirements before and after each chain's repair/);
+  assert.match(correction, /regressions inherit the originating gap's history; evidenced independent defects get their own budget/);
+  assert.match(correction, /Stop automatic repair of that chain if the first round shows no net progress or the second leaves gaps/);
+  assert.match(correction, /If linkage is unknown, record it and seek a minimal comparison before granting a fresh budget/);
+  assert.match(verify, /causal link or uncertainty.*before and after.*combined acceptance/);
+  assert.match(installed('design'), /before committing dependent work.*smallest faithful probe.*success criterion.*fallback/);
 });
 
 test('installed coordinator spot-checks reported checks', t => {

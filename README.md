@@ -73,8 +73,9 @@ El orquestador decide el **nivel** según el pedido, y podés pedirle otro:
 - **Verify** compara el resultado con cada criterio de aceptación y cada paso del plan, no solo
   con el código de salida de los tests. También intenta romper el cambio con sus propias pruebas
   (casos negativos, de borde y entradas inválidas), lo compara con el estado anterior y separa los
-  bloqueantes de las advertencias. Si hay bloqueantes, en modo automático hace hasta dos rondas de
-  corrección; después decidís vos. Las advertencias quedan como límites.
+  bloqueantes de las advertencias. En modo automático hace hasta dos rondas de corrección por
+  cada problema y las regresiones que cause. La segunda requiere un avance comprobado sobre los
+  bloqueantes y los requisitos incumplidos. Si quedan brechas al detenerse, decidís vos.
 - **Apply** escribe primero la prueba que falla cuando corrige un error o agrega comportamiento
   que se puede probar, y muestra que lo que ya existía y comparte el código tocado sigue igual.
   No hay una regla de una prueba por requisito: se agrega solo la que prueba algo nuevo.

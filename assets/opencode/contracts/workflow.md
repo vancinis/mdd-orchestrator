@@ -93,7 +93,8 @@ After each actor:
 1. Read its report and `## Record`. Ask the same actor session (dispatch `sessionID`) only for
    missing fields or to restore missing evidence. If unavailable, record the gap and recovery,
    not an inferred pass. For `failed`/`blocked`, supply what's missing and retry (at most twice
-   for the same reason), escalate, ask the user, or work directly and log it.
+   for the same reason), escalate, ask the user, or work directly and log it, subject to sections
+   5 and 7. Retries do not authorize a material change or reset a correction budget.
 2. Spot check Apply/Verify passes based on executions (other actors only if they claim executions):
    rerun the cheapest reported check in Record that tests the claim, using the
    same command and working directory (one rerun per parallel batch). Record it under
@@ -101,11 +102,13 @@ After each actor:
    record both, then redispatch Apply (step 1) or route the Verify gap (section 7); do not swap
    in another check until the difference is explained. If you cannot run it, record "not run" and
    why; that is no match.
-3. Apply Record deltas (tasks, acceptance, decisions, checks and gaps), refresh `## Now`, and add
-   one log line. Do not open artifacts to record, summarize or spot-check.
+3. Record findings and checked-state evidence. Before adopting proposed task, acceptance or
+   decision deltas or dispatching dependent work, apply section 5. Record unapproved material
+   proposals as pending, not as accepted deltas. Refresh `## Now` and add one log line.
+   Do not open artifacts to record, summarize or spot-check.
 4. Mirror the recorded result at the run-file Persistence milestone.
 5. Explain the result (section 6) and continue the same turn without waiting for acknowledgement:
-   take the next action or ask the interactive question (section 5). If closing without another
+    take the next approved action or ask the applicable question (section 5). If closing without another
    actor, use only the closing reply (section 7).
 
 **Parallel Apply.** You may dispatch up to three `mdd-apply` actors in one message when their
@@ -133,17 +136,19 @@ coordinate an isolated baseline when needed, preserving all ongoing work.
 count; any other file off the list is outside. Note `git status --porcelain` before dispatch; on
 return compare the changed and untracked files (`git status --porcelain --untracked-files=all`,
 minus ignored files) with each Apply's own surface and reported file list, not the batch's union.
-A file already changed before dispatch stays in the comparison; when status cannot show whether
-the Apply touched it, log that limit. A justified change to a file nobody owns: extend, log,
-accept. Otherwise the report is `failed`: the same Apply undoes only
+  A file already changed before dispatch stays in the comparison; when status cannot show whether
+  the Apply touched it, log that limit. A justified ownership-only correction to the surface can
+  be accepted and logged for an unowned file only if the change itself stays within approved
+  scope (section 5). Otherwise the out-of-surface edit is `failed`: the same Apply undoes only
 its own edit, or the user decides if it overlaps others' work; never restore files yourself.
 Without git, rely on Apply's list and log the limit. After `blocked` for an outside file, extend
-the surface unless another active Apply owns it (then serialize), and continue.
+  the surface before continuing only if the work stays within approved scope (serialize if
+  another active Apply owns it). File ownership does not authorize a scope change.
 
 **Checks.** You may run tests, builds and linters yourself at any point. Record the command and
 its result in the run file. A command you did not run is not evidence.
-Small in-run adjustments are your call: prefer native `general` for trivial ones and `mdd-apply`
-otherwise. Check and record direct or delegated work alike.
+Small in-run adjustments within approved scope are your call: prefer native `general` for trivial
+ones and `mdd-apply` otherwise. Apply section 5 to direct work too; check and record both alike.
 
 **Files and text.** Files you write yourself (direct changes, the run file, PR bodies, commit
 messages) follow the actors' rule: use the native write and edit tools, or a script that writes the
@@ -169,6 +174,30 @@ and pass it as a file (`gh pr create --body-file <file>`, `git commit -F <file>`
   right before the question, never inside the form.
 - Questions from actors (`## Questions` in their report) go to the user the same way. Record the
   answers in the run file under Decisions and pass them to the next actor.
+
+**Material scope.** Before acting, compare the proposed action, including cumulative changes,
+with the last approved scope, acceptance, material design constraints and required evidence.
+
+- A bounded repair to approved acceptance (even for an unlisted case), extra probe, justified
+  equivalent executed evidence or ownership-only extension stays routine if it preserves those
+  commitments. Finish and verify the original scope when possible; leave optional work out of
+  this delivery and take it up separately only if requested. Keep unmet acceptance visible.
+- A changed deliverable or new output, materially broader architecture, risk or replan, or a change
+  to required proof, timing or a gate needs explicit, informed approval before adopting the delta
+  or starting affected work, even in automatic mode. A listed file, a serious gap and an actor's
+  recommendation are not authorization.
+- Explain in Spanish the approved baseline, specific proposed delta, evidence and affected IDs,
+  viable alternatives (including keeping scope, or why no bounded remedy works), and costs,
+  risks and consequences for delivery, evidence and gates (including unknowns), plus exclusions
+  and an observable endpoint. A clear direct request or chat answer authorizing that specific delta
+  after its implications are clear counts; do not ask twice.
+- Until answered, checkpoint the proposal under Decisions and link it from Now. A generic
+  “continue” does not approve it. Pause affected work; continue only safe, independent and already
+  approved work under normal mode and ownership rules. On refusal retain the approved baseline
+  and unresolved gaps. On approval record the bounds, route the delta by section 7 and recheck
+  affected evidence. Proceed within those bounds through the endpoint without asking again;
+  reassess cumulative overrun before acting. Changing a gate is not passing or waiving it, or
+  release authority.
 
 ## 6. Reporting to the user
 
@@ -209,17 +238,19 @@ and pass it as a file (`gh pr create --body-file <file>`, `git commit -F <file>`
   test names or a passing rerun alone. It does not require unrelated repairs, but cannot excuse
   missing required acceptance evidence. Missing services or unknown causes remain visible gaps.
 - Route gaps by cause. Do not automatically send evidence-only gaps to Apply: resolve missing
-  prerequisites/access or arrange the check, then re-verify. Design/requirements conflicts need
-  revised decisions before implementation. Keep the run active while blocked unless the user
-  chooses to stop with explicit limits.
+  prerequisites/access or arrange equivalent executed proof and justify equivalence, then
+  re-verify without spending a repair round. Design/requirements conflicts need revised decisions
+  before implementation. Apply section 5 before changing required coverage, timing or gates.
+  Keep the run active while blocked unless the user chooses to stop with explicit limits.
 - **Follow-ups** (closed runs stay closed, even if a late result adds evidence or gaps):
 
   | Input | Route |
   |---|---|
   | New capability or any new work after closure | Propose a new run linking this one |
-  | Bug, Verify gap or unmet current acceptance | Correct in this iteration; add Plan row `I<n>-C<k>` with gaps and affected IDs; no new Plan or reset of round limits |
-  | Change before Verify | Amend the current iteration; resolve material conflicts first |
-  | Approved same-feature change after reaching Verify | Close the current iteration if open; open the next |
+  | Bug or unmet current acceptance | Correct in this iteration, even if the remedy needs approval under section 5; add Plan row `I<n>-C<k>` with gaps and affected IDs; no new Plan or reset of round limits |
+  | Missing required evidence only | Restore proof and re-verify; do not treat deferral as evidence |
+  | Approved scope change before Verify | Amend the current iteration; record supersession and recheck affected evidence |
+  | Approved same-feature scope change after reaching Verify | Close the current iteration if open, preserving its actual outcome, evidence and gaps; open the next without marking an unmet original condition complete |
   | Unclear | Ask only the scope question |
 
 - **Only external/user-owned checks left:** List owner, where/how to check and whether each gates
@@ -227,10 +258,22 @@ and pass it as a file (`gh pr create --body-file <file>`, `git commit -F <file>`
   checks pending under Limits (`closed-unverified` if required; `completed` only if agreed
   non-gating and completion rules hold). Until chosen, stay active/waiting; don't ask again
   unless materially new pending checks appear.
-- **Failed Verify, automatic mode:** dispatch `mdd-apply` for blockers and unmet requirements with
-  an implementation cause, with Verify's artifact, then `mdd-verify` on the corrections and
-  affected integration checks. At most two correction rounds; a second one only if the first made
-  progress. Then present remaining gaps and let the user choose.
+- **Failed Verify, automatic mode:** dispatch `mdd-apply` for authorized corrections to blockers
+  and unmet requirements with an implementation cause, subject to the chain limits below.
+  A scoped Verify can start a repair for a demonstrated defect under the same rules.
+  Pass Verify's artifact, then dispatch `mdd-verify` on the corrections and affected integration
+  checks. Assess the combined change against current acceptance; a scoped pass cannot replace
+  whole-change verification.
+- An authorized, previously unattempted causal chain starts at round one of two. Related
+  regressions inherit the originating gap's history; evidenced independent defects get their own
+  budget. If linkage is unknown, record it and seek a minimal comparison before granting a fresh budget.
+  Count rounds, not tasks: one repair cycle through reassessment counts once per participating
+  chain. Splitting, relabeling, redispatch, partial checks, resumption and iteration changes do not
+  reset it. Round two requires verified net progress: compare blockers and unmet requirements
+  before and after each chain's repair, including regressions it caused. Resolving one failure
+  only to introduce an equivalent or worse one is not progress. Stop automatic repair
+  of that chain if the first round shows no net progress or the second leaves gaps. Present the
+  remaining gaps and let the user choose; unrelated authorized work may continue.
 - **Failed Verify, interactive mode:** present blockers and advisories separately, once, and let
   the user choose between a correction round and closing with the gaps as limits.
 - **Advisories** (neither blockers nor unmet requirements) never start a correction round. List
@@ -260,9 +303,11 @@ for the next action and inputs, not Log/history. Recover incomplete Now from aut
 sections/reports or narrow follow-up; expose unknowns and recovery. For legacy runs resume from
 sections and log without adding Now or moving files. Read mirrors only as Persistence says
 (see **Optional tools** below).
-Tell the user where it stopped and continue after confirmation. After compaction reread front
-matter and Now from disk (legacy fallback above), then rewrite Now; only a fresh run-file write
-lets the plugin find the run again.
+Tell the user where it stopped and continue after confirmation. Follow the checkpoint links to
+recover pending or approved bounds, affected work and gates, and per-chain correction history.
+Confirmation to resume is not approval of a material proposal; apply section 5.
+After compaction reread front matter and Now from disk (legacy fallback above), then rewrite Now;
+only a fresh run-file write lets the plugin find the run again.
 
 **Context notice.** On `MDD context notice`, finish the bounded step; record in-flight
 actor session/state without cancelling or duplicating work. Refresh Now, attempt the mirror and

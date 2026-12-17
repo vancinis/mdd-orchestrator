@@ -91,8 +91,8 @@ the request or spec states them.
 - **Severity:** a **blocker** is caused by the change, reproducible with realistic input and absent
   at the baseline. Silently ignoring an explicit user option while reporting success, and
   unrequested changes to existing output, are always blockers when the change causes them.
-  Everything else is an **advisory**, including a defect also present at the baseline unless the
-  request asked to fix it (then it is an unmet requirement).
+  Other findings are advisory in severity. Separately, a baseline defect the request asked to fix
+  is an unmet requirement, so it still prevents a pass.
 - Only scenarios already declared external in the approved scope/spec/plan/run can be `external`;
   say what remains to check, where and how. Missing local prerequisites do not make a scenario
   external or not-applicable. Report unresolved required evidence as a verification gap.
@@ -113,8 +113,15 @@ Keep the artifact concise, with references rather than copies of previous artifa
    acceptance. Link approved amendments instead of checking superseded behavior as current scope.
 4. **Gaps**: each `not-verified` or `deviation` has a cause: `implementation`, `design`,
    `requirements` or `verification` (missing evidence, no defect established). Name the next
-   action and distinguish code repair from missing access, prerequisites or a decision. Give each
-   finding its severity (`blocker` or `advisory`).
+   action and distinguish code repair from missing access, prerequisites or a decision. An unlisted
+   case can demonstrate unmet approved acceptance; tie it to the obligation and reproduction.
+   Separate that finding from missing proof, optional work or a material proposal to meet it.
+   Report the proposed delta, affected IDs and effects on delivery or gates; do not adopt it.
+   On reassessment, report the causal link or uncertainty for new failures. Compare blockers
+   and unmet requirements before and after each repair against combined acceptance, including
+   regressions caused by that repair.
+   Give each finding its severity (`blocker` or `advisory`) separately from its acceptance
+   disposition. A proposed or approved deferral is not evidence that a check passed.
 
 Return `failed` for a blocker or unmet requirement, retaining any evidence gaps too. `passed` may
 carry advisories.
