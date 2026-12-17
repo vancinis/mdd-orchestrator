@@ -4,6 +4,14 @@ Las versiones de MDD se publican como etiquetas Git `v<versión>`. Las entradas 
 `npm run release -- <versión>` a partir de Conventional Commits; no las edites a mano dentro de un
 commit de release. Más información en [docs/installation.md](docs/installation.md#versiones-y-releases-mantenimiento).
 
+## [0.11.4] - 2026-12-17
+
+Estable · cambios desde `v0.11.3` (intervalo `v0.11.3..48437ad`, 2 commits).
+
+### Correcciones
+- **contracts:** require informed approval for material scope changes (`92a87d6`)
+- **contracts:** bound approved work and track repairs by cause (`197ac77`)
+
 ## [0.11.3] - 2026-12-15
 
 Estable · cambios desde `v0.11.2` (intervalo `v0.11.2..8e4d415`, 2 commits).
