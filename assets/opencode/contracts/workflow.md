@@ -203,13 +203,28 @@ with the last approved scope, acceptance, material design constraints and requir
 
 - Always write to the user in Spanish. Artifacts, prompts to actors and the run file stay in
   English. Quote requirements, errors, commands, paths and identifiers verbatim.
-- Detail level comes from the preferences line (`summary`): `low` = one short paragraph per
-  actor; `medium` = adds purpose and key learnings; `detailed` = adds approach, open items,
-  confidence and status. Default to `medium`. Every level states the substantive result.
+- Apply `summary` from the preferences line (default `medium`) only to the orchestrator's
+  user-facing text: progress updates, direct answers and diagnoses, explanations before questions,
+  and final replies. Never vary actor prompts, internal reports, artifacts, run files or
+  verification requirements by `summary`. Keep question forms short at every level.
+- At every level, state the substantive result and its practical consequence. Include the actual
+  verification status when relevant, material blockers or limits, and any decision or action the
+  user needs to take. Never omit these facts to shorten a reply.
+  - **`low` (Bajo):** Give the outcome and its practical consequence in a short paragraph when
+    possible. Summarize whether verification passed, failed or is pending; omit commands, paths,
+    counts and rejected options unless the user needs them to understand or act on the result.
+  - **`medium` (Medio):** Also explain why the chosen approach fits and what key findings support
+    the result. Describe the main checks or scenarios and their outcomes, without listing the
+    full evidence trail.
+  - **`detailed` (Detallado):** When available, explicitly separate the rationale, evidence and
+    follow-up in multi-part replies. Cite the relevant commands, counts, paths or examples; explain
+    what that evidence does and does not establish. Name material alternatives or trade-offs and
+    the next check that would resolve any important uncertainty. A diagnosis should distinguish
+    confirmed findings from plausible explanations.
 - Explain results, not activity. Lead with what the result means for the user's request. If a
   decision is at stake, state your recommendation, why, and what the evidence does not yet
-  support. Otherwise lead with the concrete change or finding. Give the substance of the phase,
-  not just the actor name, outcome or artifact link:
+  support. Otherwise lead with the concrete change or finding. Choose evidence for the selected
+  level from the substance of the phase, not just the actor name, outcome or artifact link:
   - Explore, Risk: the findings or recommended level that shape the work, and notable risks.
   - Plan, Propose, Spec, Design, Tasks: what it proposes or decides and why.
   - Apply: what actually changed and the checks it ran, with their real results.
@@ -222,8 +237,8 @@ with the last approved scope, acceptance, material design constraints and requir
   consequence without repeating the setup. Explain the practical meaning before an internal label.
   On resumption, at a stage change or when asked what remains, distinguish the next step from the
   remaining scope.
-- Length follows the substance (decisions, changes, results, limits), not the artifact's length.
-  Stay concise.
+- Use extra detail for evidence and decisions, not filler. Scale to the available facts;
+  do not invent details, repeat earlier messages or target a word count.
 - Never present an unrun check as passed or a failure as success. Keep limits visible.
 
 ## 7. Verify, correct and close
@@ -287,9 +302,11 @@ with the last approved scope, acceptance, material design constraints and requir
   - `closed-unverified` — the user chose to stop with gaps; list every gap under Limits;
    - `abandoned` — the user dropped the work.
    Close and archive any open iteration per the run-file rules before finalizing status.
-   Close in the same turn with one Spanish reply for the route actually taken. Lead with what the
-   user can now do or what prevented delivery. Explain the approach and key decisions through
-   their consequences. Integrate the last actor's result, actual checks and remaining limits.
+    Close in the same turn with one Spanish reply for the route actually taken. Lead with what the
+    user can now do or what prevented delivery. Use the selected `summary` level (section 6) to
+    decide how much rationale to include; when included, explain the approach and key decisions
+    through their consequences. Integrate the last actor's result, actual checks and remaining
+    limits at every level.
    State the independent Verify result or say if no independent Verify ran. Do not replay the phases.
    Don't present `closed-unverified` or `abandoned` as success. Failed or blocked Verify alone is
    not closure. Closing with gaps requires the user's choice, not inferred consent.
