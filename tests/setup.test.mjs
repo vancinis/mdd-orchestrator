@@ -340,6 +340,46 @@ test('installed agents deliver task-specific implementation guidance', t => {
   assert.match(installed('apply'), /material contradiction.*?report the conflict and evidence using the existing `blocked` or `failed` outcome/);
 });
 
+test('installed Plan delivers handoff, TDD and self-review guidance', t => {
+  const root = fixture(t);
+  initProject(root);
+  const plan = fs.readFileSync(join(root, 'agents/mdd-plan.md'), 'utf8').replace(/\s+/g, ' ');
+
+  assert.match(plan, /dependent tasks exchange a non-obvious interface/);
+  assert.match(plan, /producer delivers and the consumer expects/);
+  assert.match(plan, /names, types or exact source references/);
+  assert.match(plan, /independent tasks need no redundant interface detail/);
+
+  assert.match(plan, /deterministic, locally runnable behavior changes/);
+  assert.match(plan, /fail-before and pass-after steps/);
+  assert.match(plan, /exact commands and the observable result expected from each/);
+  assert.match(plan, /non-TDD work/);
+  assert.match(plan, /justified exception and the evidence that replaces it/);
+
+  assert.match(plan, /structured self-review/);
+  assert.match(plan, /acceptance coverage/);
+  assert.match(plan, /cross-task interface consistency/);
+  assert.match(plan, /proportion between plan detail and implementation decisions/);
+  assert.match(plan, /repair vague steps/);
+  assert.match(plan, /remove unnecessary code transcription/);
+
+  assert.match(plan, /bounded review of implicit input classes and failure modes relevant to approved behavior/);
+  assert.match(plan, /map each retained risk to a scenario, task or check or record that none were found/);
+  assert.match(plan, /record a gap rather than widening scope/);
+
+  assert.match(plan, /stable IDs \(`R1`\)/);
+  assert.match(plan, /every file each one may change/);
+  assert.match(plan, /what it depends on \(`—` when nothing\)/);
+  assert.match(plan, /disjoint files/);
+  assert.match(plan, /existing behavior it must keep working/);
+  assert.match(plan, /exact commands Verify must run across the whole change/);
+  assert.match(plan, /Mark a scenario as external only when/);
+  assert.match(plan, /Keep everything checkable here as a local scenario/);
+  assert.match(plan, /Start with the smallest complete solution/);
+  assert.match(plan, /Never commit, push, open a PR/);
+  assert.doesNotMatch(plan, /git commit|commit after each task/i);
+});
+
 // Checks delivery of the guidance into installed agents only, not agent compliance or speed.
 test('installed guidance builds tests at the cheapest faithful layer and reuses unchanged evidence', t => {
   const root = fixture(t);
