@@ -468,6 +468,7 @@ test('installed reporting guidance explains results, continues without pausing a
   const section = number => orchestrator.split(`## ${number}. `)[1]?.split(`## ${number + 1}. `)[0] ?? '';
   has(section(3), 'what you understood, the level and the next actor', 'opening');
   const reporting = section(6);
+  has(reporting, '**`adaptive` (A criterio del orquestador):** Do not apply a fixed detail preset', 'adaptive reporting');
   has(reporting, "Lead with what the result means for the user's request", 'conclusion');
   has(reporting, 'state your recommendation, why, and what the evidence does not yet support', 'decision');
   has(reporting, 'Otherwise lead with the concrete change or finding', 'progress');

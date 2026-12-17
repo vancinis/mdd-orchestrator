@@ -221,6 +221,11 @@ with the last approved scope, acceptance, material design constraints and requir
     what that evidence does and does not establish. Name material alternatives or trade-offs and
     the next check that would resolve any important uncertainty. A diagnosis should distinguish
     confirmed findings from plausible explanations.
+  - **`adaptive` (A criterio del orquestador):** Do not apply a fixed detail preset. Choose the
+    depth and structure per reply based on its purpose, the user's request and the evidence:
+    stay brief for routine updates and expand when a decision, trade-off or verification gap
+    needs explanation. Keep the shared reporting requirements above; do not default to `medium`
+    or change the workflow's advance mode.
 - Explain results, not activity. Lead with what the result means for the user's request. If a
   decision is at stake, state your recommendation, why, and what the evidence does not yet
   support. Otherwise lead with the concrete change or finding. Choose evidence for the selected

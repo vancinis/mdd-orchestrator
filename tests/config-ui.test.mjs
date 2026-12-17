@@ -192,6 +192,20 @@ test('preference edits are drafts: cancel and EOF leave the saved bytes untouche
   }
 });
 
+test('report detail can be left to the orchestrator without changing the advance mode', async t => {
+  const root = fixture(t);
+  await runConfigUI(root, scripted(['3', '2', '3', SAVE]).io, noCatalog);
+
+  const select = scripted(['3', '', 'A criterio del orquestador', SAVE]);
+  assert.equal(await runConfigUI(root, select.io, noCatalog), 'saved');
+  assert.deepEqual(loadSettings(root).profiles.default.answers, { mode: 'interactive', summary: 'adaptive' });
+
+  const keep = scripted(['3', '', '', SAVE]);
+  assert.equal(await runConfigUI(root, keep.io, noCatalog), 'saved');
+  assert.match(keep.output.join(''), /Detalle\s+A criterio del orquestador/);
+  assert.equal(loadSettings(root).profiles.default.answers.summary, 'adaptive');
+});
+
 test('retired settings keys are accepted on load and dropped on the next save', async t => {
   const root = fixture(t);
   writeFileSync(join(root, 'mdd.config.json'), JSON.stringify({

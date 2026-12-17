@@ -24,6 +24,7 @@ const SUMMARY_CHOICES: readonly Choice[] = [
   { value: 'medium', label: 'Medio', hint: 'Agrega propósito y aprendizajes clave (por defecto)' },
   { value: 'detailed', label: 'Detallado', hint: 'Agrega enfoque, pendientes, confianza y estado' },
   { value: UNSET, label: 'Sin fijar', hint: 'Usa el valor por defecto: medio' },
+  { value: 'adaptive', label: 'A criterio del orquestador', hint: 'Adapta el detalle a cada respuesta, sin un nivel fijo' },
 ];
 const MENU: readonly Choice[] = [
   { value: 'perfiles', label: 'Perfiles', hint: 'Crear un perfil o cambiar el activo' },
