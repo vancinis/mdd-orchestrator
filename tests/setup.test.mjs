@@ -989,24 +989,24 @@ test('doctor flags a missing plugin dependency', async t => {
   assert.equal(fs.lstatSync(plugin, { throwIfNoEntry: false }), undefined);
 });
 
-test('doctor flags a wrong plugin dependency', async t => {
+test('doctor accepts a resolvable OpenCode plugin without enforcing an exact version', async t => {
   const root = fixture(t); initProject(root);
   const pkg = join(root, 'mdd/node_modules/my-driven-development');
   const plugin = join(pkg, 'node_modules/@opencode/plugin');
   const manifest = join(plugin, 'package.json');
   fs.mkdirSync(plugin, { recursive: true });
-  fs.writeFileSync(manifest, JSON.stringify({ name: '@opencode/plugin', version: '2.0.22', main: 'index.js' }));
   fs.writeFileSync(join(plugin, 'index.js'), '');
-  assert.equal(findPackageJSON('@opencode/plugin', join(pkg, 'package.json')), manifest);
 
-  const before = snapshot(root);
-  const manifestBefore = fs.readFileSync(manifest);
-  const report = await doctor(root);
-  assert.equal(report.checks.find(check => check.check === 'dependencies').status, 'action');
-  assert.equal(report.ready, false);
-  assert.deepEqual(report.checks.filter(check => check.status === 'action').map(check => check.check), ['dependencies']);
-  assert.deepEqual(snapshot(root), before);
-  assert.deepEqual(fs.readFileSync(manifest), manifestBefore);
+  for (const version of ['2.0.22', '2.6.0']) {
+    fs.writeFileSync(manifest, JSON.stringify({ name: '@opencode/plugin', version, main: 'index.js' }));
+    assert.equal(findPackageJSON('@opencode/plugin', join(pkg, 'package.json')), manifest);
+
+    const before = snapshot(root);
+    const report = await doctor(root);
+    assert.equal(report.checks.find(check => check.check === 'dependencies').status, 'ok', version);
+    assert.equal(report.ready, true, version);
+    assert.deepEqual(snapshot(root), before);
+  }
 });
 
 test('doctor does not echo malformed configuration', async t => {

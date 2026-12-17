@@ -13,7 +13,7 @@ import {
   RESTART_COMMAND, SwitchError, adoptInstallation, formatSwitchResult, installedPackageDigest, recover, runProbe, switchTo,
 } from '../dist/version-switch.js';
 import { BASELINE } from '../dist/versions.js';
-import { REPO_ROOT, makeOrigin, ownedFixture, stateFor, tempDir } from './version-fixtures.mjs';
+import { REPO_ROOT, gitIn, makeOrigin, ownedFixture, stateFor, tempDir } from './version-fixtures.mjs';
 
 const sha = data => createHash('sha256').update(data).digest('hex');
 const hex = bytes => sha(bytes);
@@ -83,6 +83,9 @@ before(() => {
   for (const [key, spec] of Object.entries(SPECS)) {
     // The baseline constant pins the real 34a93f6, so fixture tags are described by hand.
     const tag = { tag: `v${spec.version}`, version: spec.version, commit: origin.commits[spec.version], status: 'eligible' };
+    // Read-only source for the test cases and crash children, independent of the built package.
+    const source = join(base, `${key}-source`);
+    gitIn(origin.work, 'worktree', 'add', '--quiet', '--detach', source, tag.commit);
     const prepared = prepareRelease(builder.lock, tag);
     // A pre-installed stage per version so most tests skip npm; one test runs the real default install.
     const tpl = join(base, key);
@@ -92,7 +95,7 @@ before(() => {
     writeFileSync(join(tpl, 'package.json'), '{"private":true}\n');
     npmRun(['install', join(tpl, 'packages', name), '--prefix', tpl, '--save-dev', '--ignore-scripts', '--no-audit', '--no-fund', '--workspaces=false'], tpl);
     world.versions[key] = {
-      key, version: spec.version, commit: origin.commits[spec.version], prepared, tpl, name,
+      key, version: spec.version, commit: origin.commits[spec.version], prepared, tpl, name, source,
       identity: { kind: 'release', version: spec.version, commit: origin.commits[spec.version] },
     };
   }
@@ -102,11 +105,16 @@ after(() => { for (const work of cleanups.reverse()) { try { work(); } catch { /
 const V = key => world.versions[key];
 const sourceOf = () => sourcePaths(world.builder.ownedRoot);
 
+function fixtureSource(root, path) {
+  const file = join(root, path);
+  return existsSync(file) ? readFileSync(file) : undefined;
+}
+
 function targetFor(v, extra = {}) {
   return {
     identity: v.identity, channel: v.version.includes('preview') ? 'preview' : 'stable', selectedAs: v.version,
     prepare: () => v.prepared,
-    packagedSource: path => showAt(sourceOf(), v.commit, path),
+    packagedSource: path => fixtureSource(v.source, path),
     ...extra,
   };
 }
@@ -297,7 +305,7 @@ test('S32: an already installed exact version changes nothing; an adopted 0.2.0 
 
   const adopted = newInstall(t);
   seedLegacy(adopted);
-  const adoption = adoptInstallation(adopted.lock, adopted.paths, { readBaselineFile: path => showAt(sourceOf(), V('v020').commit, path) });
+  const adoption = adoptInstallation(adopted.lock, adopted.paths, { readBaselineFile: baseline() });
   assert.equal(adoption.status, 'adopted');
   const outcome = await doSwitch(adopted, 'v020');
   assert.equal(outcome.status, 'switched', 'adopted provenance is not "installed": explicit reinstall');
@@ -305,9 +313,10 @@ test('S32: an already installed exact version changes nothing; an adopted 0.2.0 
   assert.equal(outcome.result.backupName.length > 0, true);
 });
 
-test('S1: the default npm stage install (no seam) produces the 0.2.0 layout and a coherent activation', async t => {
+test('S1: the default npm stage install with real Git source produces a coherent activation', async t => {
   const ctx = newInstall(t);
-  const outcome = await switchTo(ctx.lock, ctx.paths, targetFor(V('v030')), { });
+  const v = V('v030');
+  const outcome = await switchTo(ctx.lock, ctx.paths, targetFor(v, { packagedSource: path => showAt(sourceOf(), v.commit, path) }));
   assert.equal(outcome.status, 'switched');
   assertInstalled(ctx, 'v030');
   const pkg = JSON.parse(readFileSync(join(ctx.paths.ownedRoot, 'package.json'), 'utf8'));
@@ -487,9 +496,15 @@ test('S17/S38/S40: staging, identity and packaged-file failures name the problem
   // Tag/package mismatch: the identity says 0.3.9, the staged package says 0.3.0.
   const wrongIdentity = { ...V('v030'), identity: { ...V('v030').identity, version: '0.3.9' } };
   await check(() => switchTo(ctx.lock, ctx.paths, targetFor(wrongIdentity), deps()), /declara my-driven-development@0\.3\.0, no my-driven-development@0\.3\.9/, 'verify');
-  // Packaged file differs from the tag's source.
-  await check(() => doSwitch(ctx, 'v030', {}, { packagedSource: path => (path.endsWith('mdd-apply.md') ? Buffer.from('other') : showAt(sourceOf(), V('v030').commit, path)) }), /distintos de la fuente/, 'verify');
-  await check(() => doSwitch(ctx, 'v030', {}, { packagedSource: () => undefined }), /distintos de la fuente/, 'verify');
+  // Only the named file comes from another tag (or is missing); all others match.
+  const agent = 'assets/opencode/agents/mdd-apply.md';
+  const source = V('v030').source;
+  const otherBytes = fixtureSource(V('v020').source, agent);
+  assert.ok(otherBytes?.length, 'the other tag contains the agent');
+  assert.notDeepEqual(otherBytes, fixtureSource(source, agent));
+  for (const wrongBytes of [otherBytes, undefined]) {
+    await check(() => doSwitch(ctx, 'v030', {}, { packagedSource: path => path === agent ? wrongBytes : fixtureSource(source, path) }), /distintos de la fuente \(assets\/opencode\/agents\/mdd-apply\.md\)/, 'verify');
+  }
   // A tarball that does not match its recorded digest is never installed (S40).
   const bad = { ...V('v030').prepared, sha256: 'f'.repeat(64) };
   await check(() => doSwitch(ctx, 'v030', {}, { prepare: () => bad }), /no coincide con su digest/, 'stage');
@@ -517,20 +532,22 @@ test('S19: a failure after the backup rolls back to the previous installation; t
 // ---------------------------------------------------------------- crash injection (child processes)
 
 const CHILD = `
-import { cpSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 const c = JSON.parse(process.env.MDD_CASE);
 const load = name => import(pathToFileURL(join(c.dist, name)).href);
 const { installationPaths } = await load('installation-paths.js');
 const store = await load('version-store.js');
 const sw = await load('version-switch.js');
-const src = await load('version-source.js');
 const paths = installationPaths({ home: c.home, env: { XDG_CONFIG_HOME: c.home } });
 const lock = store.acquireLock(store.versionPaths(paths.ownedRoot), 'child');
 const target = {
   identity: c.identity, channel: c.channel, selectedAs: c.identity.version,
-  prepare: () => c.prepared, packagedSource: p => src.showAt(src.sourcePaths(c.builderOwned), c.identity.commit, p),
+  prepare: () => c.prepared, packagedSource: p => {
+    const file = join(c.source, p);
+    return existsSync(file) ? readFileSync(file) : undefined;
+  },
 };
 await sw.switchTo(lock, paths, target, {
   installStage: (stage) => {
@@ -557,7 +574,7 @@ const caseFor = (ctx, key, at, extra = {}) => {
   childFile ??= (() => { const dir = tempDir({ after: work => cleanups.push(work) }, 'mdd-child-'); const file = join(dir, 'child.mjs'); writeFileSync(file, CHILD); return file; })();
   return JSON.stringify({
     dist: join(REPO_ROOT, 'dist'), home: ctx.home, identity: v.identity, channel: v.version.includes('preview') ? 'preview' : 'stable',
-    prepared: v.prepared, tpl: v.tpl, builderOwned: world.builder.ownedRoot, at, ...extra,
+    prepared: v.prepared, tpl: v.tpl, source: v.source, at, ...extra,
   });
 };
 function crash(ctx, key, at) {
@@ -840,7 +857,7 @@ test('retention: ten backups kept after a switch; a stale transaction directory 
 
 // ---------------------------------------------------------------- adoption
 
-const baseline = () => path => showAt(sourceOf(), V('v020').commit, path);
+const baseline = () => path => fixtureSource(V('v020').source, path);
 
 test('S27: an existing 0.2.0 installation is adopted as stable 0.2.0 with edits kept and disclosed; repeating changes nothing', t => {
   const ctx = newInstall(t);

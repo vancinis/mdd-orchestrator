@@ -238,7 +238,9 @@ npm run typecheck
 npm test                  # limpia dist/, compila y corre tests/*.test.mjs
 ```
 
-Las pruebas aíslan HOME, XDG y APPDATA en un directorio temporal: nunca tocan tu instalación real.
+`npm test` aísla HOME, XDG y APPDATA en un directorio temporal y no ejecuta inferencia.
+Para correr pruebas específicas, medir tiempos o evaluar contratos con tu perfil de OpenCode,
+consultá la [guía de pruebas](docs/testing.md). La evaluación real es manual y requiere `--live`.
 
 Para auditar el volumen registrado por OpenCode, ejecutá `node scripts/context-audit.mjs --view all`.
 Es de solo lectura y emite agregados JSON en unidades de código UTF-16, no tokens ni ocupación
@@ -246,8 +248,8 @@ actual del contexto.
 
 ## Limitaciones
 
-- **Sin validación end-to-end con modelos reales.** La calidad depende de cómo el modelo interprete
-  los contratos; conviene probarlo con tus modelos y ajustar los contratos.
+- **La evaluación de contratos es parcial.** Los casos manuales comprueban conductas observables,
+  no todo el flujo de MDD ni la conformidad de todos los modelos.
 - **El aviso depende de OpenCode.** Sin datos de uso válidos y un límite informado para el modelo,
   MDD no estima el porcentaje. El aviso no evita la compactación ni demuestra un ahorro de tokens.
 - **La evidencia es la que reportan los agentes.** MDD no certifica que un comando se haya
@@ -264,6 +266,7 @@ actual del contexto.
 |---|---|
 | [docs/architecture.md](docs/architecture.md) | Componentes, por qué contratos y no herramientas, qué se aplica por código, cómo extender |
 | [docs/installation.md](docs/installation.md) | Instalación, actualización, migración desde 0.1, diagnóstico y configuración |
+| [docs/testing.md](docs/testing.md) | Pruebas sin inferencia, medición de tiempos y evaluación manual de contratos |
 | [GLOSSARY.md](GLOSSARY.md) | Términos de versiones y canales |
 | [docs/adr/](docs/adr) | Decisiones: etiquetas Git y clon propio, gestor separado, respaldar y reemplazar, releases automáticos |
 | [CHANGELOG.md](CHANGELOG.md) | Notas de cada versión; la 0.2.0 es la línea base histórica |
