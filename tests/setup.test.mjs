@@ -448,7 +448,7 @@ test('installed reporting guidance explains results, continues without pausing a
     P1: '**Automatic:** continue from actor to actor without asking',
     P2: 'Ask only decisions the user alone can make',
     P3: '(`Continuar`, `Ajustar`, `Pausar`)',
-    P4: "Apply `summary` from the preferences line (default `medium`) only to the orchestrator's user-facing text",
+    P4: "Apply `summary` from the preferences line (default `adaptive`) only to the orchestrator's user-facing text",
     P4a: 'progress updates, direct answers and diagnoses, explanations before questions, and final replies',
     P4b: 'Never vary actor prompts, internal reports, artifacts, run files or verification requirements by `summary`',
     P4c: '**`low` (Bajo):** Give the outcome and its practical consequence in a short paragraph when possible',
@@ -926,6 +926,10 @@ test('doctor reports the active preferences from the global settings', async t =
   const report = await doctor(root);
   assert.equal(report.ready, true);
   assert.match(report.checks.find(check => check.check === 'settings').message, /Modo: automatic\. Detalle: detailed\./);
+  delete settings.profiles.default.answers.summary;
+  saveSettings(root, settings);
+  const unset = await doctor(root);
+  assert.match(unset.checks.find(check => check.check === 'settings').message, /Modo: automatic\. Detalle: adaptive\./);
 });
 
 test('doctor flags a hand-edited installed agent, a raw uncomposed agent and a missing loader', async t => {

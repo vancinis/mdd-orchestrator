@@ -21,9 +21,9 @@ const MODE_CHOICES: readonly Choice[] = [
 ];
 const SUMMARY_CHOICES: readonly Choice[] = [
   { value: 'low', label: 'Bajo', hint: 'Un párrafo corto por agente' },
-  { value: 'medium', label: 'Medio', hint: 'Agrega propósito y aprendizajes clave (por defecto)' },
+  { value: 'medium', label: 'Medio', hint: 'Agrega propósito y aprendizajes clave' },
   { value: 'detailed', label: 'Detallado', hint: 'Agrega enfoque, pendientes, confianza y estado' },
-  { value: UNSET, label: 'Sin fijar', hint: 'Usa el valor por defecto: medio' },
+  { value: UNSET, label: 'Sin fijar', hint: 'Deja el detalle a criterio del orquestador' },
   { value: 'adaptive', label: 'A criterio del orquestador', hint: 'Adapta el detalle a cada respuesta, sin un nivel fijo' },
 ];
 const MENU: readonly Choice[] = [

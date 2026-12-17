@@ -507,7 +507,7 @@ se escribe hasta **Guardar y salir**) o a mano. Esquema:
 | `profiles.<nombre>.models.<rol>` | `proveedor/modelo[#variante]`; la variante es el esfuerzo de razonamiento | El agente usa el modelo nativo de OpenCode |
 | `profiles.<nombre>.subagentModels.explore` / `.general` | `proveedor/modelo[#variante]`, solo para llamadas nuevas desde `mdd-orchestrator` | OpenCode resuelve el modelo de forma nativa |
 | `profiles.<nombre>.answers.mode` | `automatic` (avanza sin preguntar) o `interactive` (pregunta antes de cada actor) | El orquestador lo pregunta una vez por ejecución |
-| `profiles.<nombre>.answers.summary` | `low`, `medium`, `detailed` o `adaptive` | `medium` |
+| `profiles.<nombre>.answers.summary` | `low`, `medium`, `detailed` o `adaptive` | A criterio del orquestador |
 | `profiles.<nombre>.context.notice` | `true` o `false`: aviso al llegar al umbral | `true` |
 | `profiles.<nombre>.context.checkpoint` | `true` o `false`: punto de control al compactar | `true` |
 | `profiles.<nombre>.context.noticeThreshold` | Entero de 10 a 95: porcentaje del límite de contexto | `70` |
@@ -520,8 +520,9 @@ Perfiles desde la terminal: `mdd-ai profile list | create <nombre> | use <nombre
 
 En **Preferencias → Nivel de detalle de los reportes**, **A criterio del orquestador**
 (`adaptive`) quita el nivel fijo: el orquestador decide cuánto explicar en cada respuesta.
-**Sin fijar** conserva el valor predeterminado (**Medio**). Ninguna de estas opciones cambia
-el modo de avance, los reportes internos de los actores ni los requisitos de verificación.
+**Sin fijar** elimina la preferencia guardada y deja el detalle a criterio del orquestador.
+**Medio** solo se aplica si lo elegís explícitamente. Ninguna de estas opciones cambia el modo
+de avance, los reportes internos de los actores ni los requisitos de verificación.
 
 ### Aviso de contexto y punto de control
 

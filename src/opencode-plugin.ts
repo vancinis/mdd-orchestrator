@@ -2,7 +2,7 @@ import { Model, Plugin } from '@opencode/plugin';
 import { resolve } from 'node:path';
 import { z } from 'zod';
 import { loadGlobalSettings } from './global-settings.js';
-import { activeProfile, agentFor, contextSettings, MODEL_ROLES } from './settings.js';
+import { activeProfile, agentFor, contextSettings, DEFAULT_SUMMARY, MODEL_ROLES } from './settings.js';
 import type { Preferences, Settings } from './settings.js';
 import { JD_INSPECT, inspectJudgmentTarget, isJudge } from './judgment-day.js';
 import { createContextWatch } from './context-notice.js';
@@ -13,10 +13,10 @@ export const COORDINATOR = 'mdd-orchestrator';
 
 /**
  * The line appended to the coordinator's prompt so it knows the user's configured preferences.
- * Unset values are left for the coordinator to ask (mode) or default (summary).
+ * With no mode, the coordinator asks; with no summary, it adapts the reply.
  */
 export function preferencesLine(answers: Preferences): string {
-  return `\n\nMDD preferences: mode=${answers.mode ?? 'unset (ask once per run)'}; summary=${answers.summary ?? 'medium'}.\n`;
+  return `\n\nMDD preferences: mode=${answers.mode ?? 'unset (ask once per run)'}; summary=${answers.summary ?? DEFAULT_SUMMARY}.\n`;
 }
 
 /** Settings are read once at startup; an invalid file falls back to defaults instead of disabling MDD. */

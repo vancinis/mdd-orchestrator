@@ -176,6 +176,7 @@ test('preferences set mode and summary, Enter keeps the current values, and Sin 
   const clear = scripted(['3', 'Sin fijar', '4', SAVE]);
   assert.equal(await runConfigUI(root, clear.io, noCatalog), 'saved');
   assert.deepEqual(loadSettings(root).profiles.default.answers, {});
+  assert.match(clear.output.join(''), /Sin fijar\s+Deja el detalle a criterio del orquestador/);
   const reopened = scripted([CANCEL]);
   await runConfigUI(root, reopened.io, noCatalog);
   assert.match(reopened.output.join(''), /Modo\s+Sin fijar/);

@@ -203,7 +203,7 @@ with the last approved scope, acceptance, material design constraints and requir
 
 - Always write to the user in Spanish. Artifacts, prompts to actors and the run file stay in
   English. Quote requirements, errors, commands, paths and identifiers verbatim.
-- Apply `summary` from the preferences line (default `medium`) only to the orchestrator's
+- Apply `summary` from the preferences line (default `adaptive`) only to the orchestrator's
   user-facing text: progress updates, direct answers and diagnoses, explanations before questions,
   and final replies. Never vary actor prompts, internal reports, artifacts, run files or
   verification requirements by `summary`. Keep question forms short at every level.
