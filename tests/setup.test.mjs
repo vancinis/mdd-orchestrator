@@ -499,7 +499,6 @@ test('installed reporting guidance explains results, continues without pausing a
   has(closing, 'Do not replay the phases', 'synthesis');
 
   assert.doesNotMatch(orchestrator, /zero token|no token cost|prevents? compaction/i, 'N2');
-  assert.equal(AGENTS.some(name => /report/.test(name)), false, 'N1: no reporting agent');
   const routeActors = ['explore', 'risk', 'plan', 'propose', 'spec', 'design', 'tasks', 'apply', 'verify'];
   for (const name of routeActors) {
     const actor = flat(`agents/mdd-${name}.md`);

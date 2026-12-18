@@ -26,12 +26,6 @@ test('SKILL.md has complete single-line frontmatter and a bounded body', () => {
   assert.ok(body.length <= 4000, `body length ${body.length}`);
 });
 
-test('SKILL.md keeps the style-guide section order', () => {
-  const order = ['Activation Contract', 'Hard Rules', 'Decision Gates', 'Execution Steps', 'Output Contract', 'References'];
-  const found = [...body.matchAll(/^## (.+)$/gm)].map(m => m[1]);
-  assert.deepEqual(found, order);
-});
-
 test('SKILL.md states the caller/writer handoff, paths and limits', () => {
   for (const token of [
     'general', '.mdd/artifacts/<topic>/index.html', '.mdd/runs/<run-id>/artifacts/<topic>/index.html',

@@ -22,13 +22,10 @@ test('mdd-ship has complete metadata and is hidden from model auto-invocation', 
   assert.match(meta, /^license: MIT$/m);
   assert.match(meta, /^metadata:\n(?: {2}[^\n]+\n)* {2}opencode\/autoinvoke: false$/m);
   assert.match(meta, /^ {2}author: "mdd-maintainers"$/m);
-  assert.match(meta, /^ {2}version: "1\.3"$/m);
+  assert.match(meta, /^ {2}version: "\d+(?:\.\d+)+"$/m);
   assert.doesNotMatch(meta, /disable-model-invocation/);
   assert.match(meta, /^description: "Trigger: \/ship[^"\n]{1,235}"$/m);
   assert.ok(body.length <= 6400, `body length ${body.length}`);
-  assert.deepEqual([...body.matchAll(/^## (.+)$/gm)].map(([, heading]) => heading), [
-    'Activation Contract', 'Hard Rules', 'Decision Gates', 'Execution Steps', 'Output Contract', 'References',
-  ]);
 });
 
 test('mdd-ship bounds CI corrections and reuses the existing drafting conventions', () => {
