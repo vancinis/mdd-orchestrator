@@ -10,7 +10,7 @@ import { launcherKind } from '../dist/command-link.js';
 import { installationPaths } from '../dist/installation-paths.js';
 import { defaultSettings } from '../dist/settings.js';
 import { runSetupUI } from '../dist/setup-ui.js';
-import { installManager, readCurrent } from '../dist/version-manager.js';
+import { installManager, MANAGER_REVISION, readCurrent } from '../dist/version-manager.js';
 import { main } from '../dist/version-cli.js';
 import { npmCli } from '../dist/version-source.js';
 import { readState, versionPaths, withLock, writeState } from '../dist/version-store.js';
@@ -217,15 +217,19 @@ test('S18/S39 manager survival: a historical launcher rewrite is repaired by the
   const home = isolateHome(t);
   const paths = installLegacy(home);
   assert.equal(await bootstrap(), 'ready');
-  // A revision-2 manager (a patched copy of this build) supersedes the checkout's revision 1.
-  const newer = join(scratch, 'dist-r2');
+  // A patched copy of this build with a strictly higher revision supersedes the checkout.
+  const revision = MANAGER_REVISION + 1;
+  const newer = join(scratch, `dist-r${revision}`);
   rmSync(newer, { recursive: true, force: true });
   cpSync(join(REPO_ROOT, 'dist'), newer, { recursive: true });
   const managerFile = join(newer, 'version-manager.js');
-  writeFileSync(managerFile, readFileSync(managerFile, 'utf8').replace('MANAGER_REVISION = 1', 'MANAGER_REVISION = 2'));
-  installManager(newer, { revision: 2, version: '0.4.0', source: 'release' }, paths);
+  const original = readFileSync(managerFile, 'utf8');
+  const patched = original.replace(`MANAGER_REVISION = ${MANAGER_REVISION}`, `MANAGER_REVISION = ${revision}`);
+  assert.notEqual(patched, original);
+  writeFileSync(managerFile, patched);
+  installManager(newer, { revision, version: '0.4.0', source: 'release' }, paths);
   const stable = { current: readFileSync(paths.managerCurrentPath, 'utf8'), tree: managerTree(paths) };
-  assert.equal(readCurrent(paths).revision, 2);
+  assert.equal(readCurrent(paths).revision, revision);
 
   legacyRewritesLaunchers(home, paths);
   for (const name of ['mdd-ai.cmd', 'mdd-ai']) assert.equal(launcherKind(readFileSync(join(paths.binRoot, name), 'utf8')), 'legacy', `${name} reaches 0.2.0 after the rewrite`);
@@ -236,13 +240,13 @@ test('S18/S39 manager survival: a historical launcher rewrite is repaired by the
   assert.match(linked.stdout, /ya está en tu PATH/);
   for (const name of ['mdd-ai.cmd', 'mdd-ai']) assert.equal(launcherKind(readFileSync(join(paths.binRoot, name), 'utf8')), 'manager', name);
 
-  // The checkout bootstrap (revision 1) keeps the newer manager; use and versions keep working.
+  // The checkout bootstrap keeps the newer manager; use and versions keep working.
   assert.equal(await bootstrap(), 'ready');
   assert.equal(readFileSync(paths.managerCurrentPath, 'utf8'), stable.current);
   assert.equal(managerTree(paths), stable.tree);
   const versions = entry(home, paths, ['versions']);
   assert.equal(versions.status, 0, versions.stderr);
-  assert.match(versions.stdout, /revisión 2/);
+  assert.ok(versions.stdout.includes(`revisión ${revision}`));
   assert.match(versions.stdout, /estable 0\.2\.0/);
   assert.equal(entry(home, paths, ['use']).status, 2);
 });

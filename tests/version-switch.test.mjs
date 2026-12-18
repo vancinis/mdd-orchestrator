@@ -21,6 +21,8 @@ const hex = bytes => sha(bytes);
 // ---------------------------------------------------------------- fixture packages (written once)
 
 const read = (...parts) => readFileSync(join(REPO_ROOT, ...parts), 'utf8');
+const PROFILE_LOADER = 'plugins/mdd-profile/tui.ts';
+const PROFILE_ASSET = `assets/opencode/${PROFILE_LOADER}`;
 
 function walkText(dir, prefix = '') {
   const out = {};
@@ -44,6 +46,14 @@ function realFiles(version, { dropCleanup = false, dropShip = false, extraSkill 
   for (const [rel, text] of Object.entries(walkText(join(REPO_ROOT, 'assets', 'opencode')))) files[`assets/opencode/${rel}`] = text;
   if (agent) files['assets/opencode/agents/mdd-apply.md'] = `# apply ${version}\n`;
   let list = files['vendor/dist/project-assets.js'];
+  // Model one release with a TUI loader and older releases without it.
+  list = list.replace(`'${PROFILE_ASSET}',`, '');
+  delete files[PROFILE_ASSET];
+  if (manager) {
+    list = patched(list, "'assets/opencode/commands/ship.md',", `'assets/opencode/commands/ship.md', '${PROFILE_ASSET}',`);
+    files[PROFILE_ASSET] = "export { default } from '../../mdd/node_modules/my-driven-development/dist/opencode-tui.js';\n";
+    files['vendor/dist/opencode-tui.js'] = "export default { id: 'mdd-profile' };\n";
+  }
   if (dropCleanup) list = patched(list, "'assets/opencode/skills/mdd-cleanup/SKILL.md', ", '');
   if (dropShip) list = patched(list, "'assets/opencode/commands/ship.md',", '');
   if (extraSkill) {
@@ -865,6 +875,29 @@ test('R8/DD5: a release target with a higher manager revision upgrades the manag
   const down = await doSwitch(ctx, 'v020');
   assert.equal(down.status, 'switched');
   assert.equal(readCurrent(ctx.paths).revision, 2, 'forward-only: a legacy package cannot downgrade the manager');
+  assertInstalled(ctx, 'v020');
+});
+
+test('downgrade removes only the recorded profile loader and recovery restores it on interruption', async t => {
+  const ctx = newInstall(t);
+  await doSwitch(ctx, 'v040');
+  const profile = join(ctx.root, PROFILE_LOADER);
+  const unrelated = join(dirname(profile), 'notes.txt');
+  writeFileSync(unrelated, 'user content\n');
+  assert.ok(existsSync(profile));
+  const before = snap(ctx);
+  let removedBeforeFailure = false;
+  await throwsSwitch(() => doSwitch(ctx, 'v020', { fault: point => {
+    if (point === 'ledger') {
+      removedBeforeFailure = !existsSync(profile);
+      throw new Error('simulated failure after removal');
+    }
+  } }), 'activation');
+  assert.equal(removedBeforeFailure, true, 'the removal actually ran');
+  assert.deepEqual(snap(ctx), before, 'failed downgrade restores loader, ledger and user file');
+  assert.equal((await doSwitch(ctx, 'v020')).status, 'switched');
+  assert.equal(existsSync(profile), false);
+  assert.equal(readFileSync(unrelated, 'utf8'), 'user content\n');
   assertInstalled(ctx, 'v020');
 });
 

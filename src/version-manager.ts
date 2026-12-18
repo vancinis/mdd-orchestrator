@@ -13,7 +13,7 @@ import { scopedPath } from './safe-paths.js';
  */
 
 /** Monotonic integer. A manager is replaced only by a strictly higher revision (forward-only, DD5). */
-export const MANAGER_REVISION = 1;
+export const MANAGER_REVISION = 2;
 
 export type ManagerPaths = ReturnType<typeof installationPaths>;
 export type ManagerSource = 'checkout' | 'release';
