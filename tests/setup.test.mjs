@@ -388,15 +388,76 @@ test('installed Plan delivers handoff, TDD and self-review guidance', t => {
 
   assert.match(plan, /stable IDs \(`R1`\)/);
   assert.match(plan, /every file each one may change/);
-  assert.match(plan, /what it depends on \(`—` when nothing\)/);
-  assert.match(plan, /disjoint files/);
+  assert.match(plan, /List every predecessor by ID and why it must finish first \(`—` when none\)/);
+  assert.match(plan, /Parallel batches have at most three Apply actors, disjoint edit surfaces/);
   assert.match(plan, /existing behavior it must keep working/);
-  assert.match(plan, /exact commands Verify must run across the whole change/);
-  assert.match(plan, /Mark a scenario as external only when/);
-  assert.match(plan, /Keep everything checkable here as a local scenario/);
+  assert.match(plan, /Independent Verify.*?across the whole change.*?exact commands/);
+  assert.match(plan, /external proof \(only observable outside the workspace\)/);
   assert.match(plan, /Start with the smallest complete, maintainable solution/);
   assert.match(plan, /Never commit, push, open a PR/);
   assert.doesNotMatch(plan, /git commit|commit after each task/i);
+});
+
+// Exercise delivery to both producers, not live graph construction or scheduling judgment.
+test('installed medium Plan and high Tasks share task-graph guidance', t => {
+  const root = fixture(t);
+  initProject(root);
+  const contractPath = 'contracts/task-graph.md';
+  const installed = name => fs.readFileSync(join(root, `agents/mdd-${name}.md`), 'utf8');
+  const producers = ['plan', 'tasks'].map(installed);
+  for (const text of producers) {
+    assert.match(text, /^## Shared task graph$/m);
+    assert.doesNotMatch(text, /<!-- mdd:include /);
+  }
+  const graph = assetText(PACKAGE_ROOT, `assets/opencode/${contractPath}`).content.trimEnd();
+  for (const text of producers) assert.equal(text.split(graph).length - 1, 1);
+  assert.ok(!installed('apply').includes(graph));
+  assert.ok(!fs.existsSync(join(root, contractPath)));
+  assert.match(producers[0], /\*\*Medium\*\*:.*?use the shared task graph/s);
+  assert.match(producers[1], /Independently decompose.*?do not make or revise\s+material technical decisions/s);
+
+  const guidance = graph.replace(/\s+/g, ' ');
+  for (const [scenario, rule] of Object.entries({
+    selection: /minimum necessary.*?concrete prerequisite.*?Keep tests, docs, consumers and configuration.*?fresh Apply.*?arbitrary/,
+    orderedHandoff: /canonical execution table.*?cards and run-file Plan rows in table order/,
+    missingPredecessor: /`T2` needs `T9`.*?missing predecessor/,
+    cycle: /`T1` needs `T2` and `T2` needs `T1`.*?cycle/,
+    dependentDisjoint: /dependent tasks stay sequential even with disjoint files/i,
+    independentShared: /independent tasks sharing a file must be serialized.*?writer order.*?preserve/,
+    batches: /singleton.*?at most three Apply actors.*?disjoint edit surfaces/,
+    sharedOutputs: /no shared-output rewrites.*?after the batch.*?combined-change integration check/,
+    taskCards: /Purpose and coverage.*?Inputs.*?Dependencies.*?Exact edit surface.*?Expected change.*?Preserve.*?Local checks.*?Done and handoff/,
+    coverage: /every applicable requirement, scenario and material decision.*?task IDs and proof owners.*?external.*?uncovered.*?non-applicable/,
+    gates: /blocked tasks.*?safe independent work.*?needed evidence.*?next owner.*?not mark.*?ready/,
+    checkOwners: /Apply-local.*?Coordinator integration.*?Independent Verify.*?working directory.*?prerequisites.*?required/,
+    correctionIdentity: /IDs are not scheduling priorities.*?never renumber.*?correction IDs.*?causal history.*?approval/,
+  })) assert.match(guidance, rule, scenario);
+});
+
+// Consumer delivery only: these assertions do not run a scheduler or evaluate agent judgment.
+test('installed consumers follow the canonical execution handoff', t => {
+  const root = fixture(t);
+  initProject(root);
+  const installed = name => fs.readFileSync(join(root, `agents/mdd-${name}.md`), 'utf8').replace(/\s+/g, ' ');
+  const coordinator = installed('orchestrator');
+  const apply = installed('apply');
+  const verify = installed('verify');
+  assert.match(coordinator, /canonical execution table from medium Plan or high Tasks.*?not.*?task IDs/);
+  assert.match(coordinator, /missing predecessors or cycles.*?shared-file writer order.*?recheck.*?before dispatch/);
+  assert.match(coordinator, /blocked tasks.*?safe independent work.*?needed evidence.*?next owner.*?section 5/);
+  assert.match(coordinator, /up to three `mdd-apply`.*?no dependencies.*?disjoint files/);
+  assert.match(coordinator, /no repository-wide formatters.*?shared outputs.*?after the batch.*?integration check/);
+  assert.match(coordinator, /project.*?Plan rows.*?canonical table order.*?never renumber.*?correction IDs/);
+  assert.match(coordinator, /unique correction rows.*?originating gap.*?rounds used and remaining/);
+  assert.match(coordinator, /legacy handoff without a graph.*?do not retrofit/);
+  for (const text of [apply, verify]) {
+    assert.match(text, /Execution:.*?Order \/ ID.*?Predecessors and reason.*?Batch.*?R\/S\/D coverage/);
+    assert.match(text, /Proof and gates:.*?proof owner.*?prerequisites.*?safe independent work.*?next owner/);
+  }
+  assert.match(apply, /assigned task card.*?predecessor outputs.*?exact edit surface.*?Preserve.*?done condition/);
+  assert.match(apply, /pending coordinator integration and independent Verify proof separately; neither is established by task-local success/);
+  assert.match(verify, /reverse coverage matrix.*?each applicable requirement, scenario and material decision.*?uncovered.*?non-applicable/);
+  assert.match(verify, /unresolved gates.*?not evidence.*?actual checked state/);
 });
 
 // Checks delivery of the guidance into installed agents only, not agent compliance or speed.

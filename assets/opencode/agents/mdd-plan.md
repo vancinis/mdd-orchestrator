@@ -37,20 +37,14 @@ useful. Do not require a probe for every unknown. Put decisions only the user ca
 
 ## Deliverable by route
 
-**Medium**: produce one compact executable plan with the following sections:
+**Medium**: use the shared task graph in one compact executable plan with the following sections:
 
 - **Goal:** where the code is now and where it must end up.
 - **Acceptance:** requirements with stable IDs (`R1`) and concrete scenarios (`S1`,
   given/when/then), including error and edge cases where they apply. Reuse IDs already in the run
   file; add new ones after them.
 - **Decisions:** the relevant choices and why (`D1`), including the applicable common obligations.
-- **Tasks:** ordered, with stable IDs (`T1`), every file each one may change (tests, docs and
-  tracked generated files included; this list becomes Apply's edit surface), what it changes,
-  which scenarios it satisfies, the existing behavior it must keep working, the task-local checks
-  Apply runs for it and what it depends on (`—` when nothing). Keep tests and docs with the behavior
-  they prove. Each task must fit one fresh Apply actor. Mark which tasks are independent and write
-  disjoint files, so they can run in parallel. Do not add components just to make tasks parallel;
-  use sequential work when the simpler solution needs it.
+- **Tasks:** the canonical execution table, ordered task cards and batches.
   When dependent tasks exchange a non-obvious interface, name in the task what the producer
   delivers and the consumer expects (names, types or exact source references), so a fresh Apply
   actor need not rediscover earlier decisions; independent tasks need no redundant interface detail.
@@ -61,12 +55,8 @@ useful. Do not require a probe for every unknown. Put decisions only the user ca
   For a non-obvious implementation choice, keep the cue brief: in the task description, name the
   chosen approach and the relevant source seam or constraint (for example, the symbol or existing
   pattern to reuse). Leave obvious mechanics to Apply.
-- **Checks:** the exact commands Verify must run across the whole change, and which are required.
-  Name a costly suite or scenario matrix once here, not in every task, unless a task's own behavior
-  can only be shown with it.
-Mark a scenario as external only when it can be observed solely outside this workspace (a device,
-production, a live third-party service, a person). Keep everything checkable here as a local
-scenario.
+- **Coverage and gates:** the reverse matrix and disposition of unresolved gates.
+- **Checks:** coordinator integration and independent Verify checks, separate from card-local checks.
 
 Before finishing, run a structured self-review of the draft and repair what it finds: (1) acceptance
 coverage, with every R/S mapped to a task or check; (2) cross-task interface consistency; and
@@ -88,5 +78,7 @@ constraints to independent `mdd-tasks` for decomposition, ownership and check sc
 duplicate its task breakdown. Flag unresolved material gates before dependent work proceeds.
 
 This phase plans: do not implement the change.
+
+<!-- mdd:include contracts/task-graph.md -->
 
 <!-- mdd:include contracts/actor.md -->

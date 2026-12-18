@@ -70,6 +70,16 @@ test('relative links in the new documents resolve', () => {
   }
 });
 
+test('architecture and run-file example document the same ordered task handoff', () => {
+  const architecture = read('docs/architecture.md');
+  assert.match(architecture, /`task-graph\.md`.*?Plan.*?Tasks/);
+  const runFile = read('assets/opencode/contracts/run-file.md');
+  const example = runFile.split('## Plan\n')[1]?.split('## Log')[0] ?? '';
+  assert.match(example, /Order \/ ID.*?Predecessors and reason.*?Batch.*?R\/S\/D coverage/);
+  assert.match(example, /\| 1 \/ T1 \|.*?`src\/forms\/signup\.tsx`.*?`tests\/signup\.test\.ts`.*?B1.*?done/);
+  assert.match(example, /\| 2 \/ T2 \|.*?`src\/lib\/validation\.ts`.*?`tests\/signup\.test\.ts`.*?T1:.*?B2.*?pending/);
+});
+
 test('G4 the docs describe what the code does: cli.json migration, error 1 exceptions, retention and the probe contract', () => {
   const installation = read('docs/installation.md');
   assert.doesNotMatch(installation, /hace la migración sola/, 'no automatic-migration claim');

@@ -23,8 +23,8 @@ Pick the lightest level that still gives a trustworthy result. Record it in the 
 | Level | When | Actors, in order |
 |---|---|---|
 | **low** | Clear request, few files, no real design decision | `mdd-apply` → checks you run yourself. Add `mdd-explore` first if the context is unknown, `mdd-verify` at the end if the checks are not trivial. |
-| **medium** | Several files or steps, requirements clear, some decisions | `mdd-explore` (if needed) → `mdd-plan` → `mdd-apply` (one per plan batch) → `mdd-verify` |
-| **high** | New capability, unclear requirements, public API, data, security or cross-cutting change | `mdd-explore` → `mdd-propose` → `mdd-spec` → `mdd-plan` → `mdd-tasks` → `mdd-apply` (one per task batch) → `mdd-verify` |
+| **medium** | Several files or steps, requirements clear, some decisions | `mdd-explore` (if needed) → `mdd-plan` → `mdd-apply` (one per task, in Plan batches) → `mdd-verify` |
+| **high** | New capability, unclear requirements, public API, data, security or cross-cutting change | `mdd-explore` → `mdd-propose` → `mdd-spec` → `mdd-plan` → `mdd-tasks` → `mdd-apply` (one per task, in Tasks batches) → `mdd-verify` |
 
 - Unsure between levels: dispatch `mdd-risk` with the request and what you know; follow its
   recommendation unless the user says otherwise.
@@ -91,10 +91,24 @@ already exists; Apply confirms current task-critical facts and fills only the ga
 is not a new prerequisite for direct or small changes.
 
 For high Plan, pass approved Propose and Spec and available exploration; for Tasks, pass Spec
-and Plan. For medium Apply, point to the assigned Plan task and its implementation cue, if any. For high
-Apply, point to the assigned Tasks entry and pass its selected Plan section or decision ID with
-the artifact path, not the Plan prose. On old runs with completed legacy design decisions, pass
-the original artifact path and reference instead.
+and Plan.
+
+**Task dispatch.** Follow the canonical execution table from medium Plan or high Tasks, not
+the numeric order of task IDs. Check the handoff for missing predecessors or cycles, shared-file
+writer order and unsafe batches; recheck the affected order and ownership before dispatch whenever
+dependencies or surfaces change. Resolve invalid handoffs with the responsible producer, not by
+making technical decisions in Tasks or inventing a second schedule. Only dispatch ready tasks
+whose predecessors and gates are satisfied. For unresolved gates, record affected R/S/D IDs,
+blocked tasks, safe independent work, needed evidence and next owner; apply section 5 before
+adopting a material delta, and do not mark the affected work ready while approval or proof is pending.
+
+Point each Apply to its exact task card and execution row, including batch, predecessor handoffs,
+preservation obligations, local checks and pending integration.
+For medium Apply, point to the assigned Plan task and its implementation cue, if any.
+For high Apply, point to the assigned Tasks entry and pass its selected Plan section or decision ID with
+the artifact path, not the Plan prose. On old runs with completed legacy design decisions, pass the original artifact
+path and reference instead. With a legacy handoff without a graph, use its existing rows and
+dependencies under the same ownership and approval limits; do not retrofit completed work.
 
 After each actor:
 
@@ -112,7 +126,8 @@ After each actor:
    why; that is no match.
 3. Record findings and checked-state evidence. Before adopting proposed task, acceptance or
    decision deltas or dispatching dependent work, apply section 5. Record unapproved material
-   proposals as pending, not as accepted deltas. Refresh `## Now` and add one log line.
+   proposals as pending, not as accepted deltas. Use Record deltas to project run-file Plan rows
+   in canonical table order; never renumber task or correction IDs. Refresh `## Now` and add one log line.
    Do not open artifacts to record, summarize or spot-check.
 4. Mirror the recorded result at the run-file Persistence milestone.
 5. Explain the result (section 6) and continue the same turn without waiting for acknowledgement:
@@ -120,14 +135,16 @@ After each actor:
    actor, use only the closing reply (section 7).
 
 **Parallel Apply.** You may dispatch up to three `mdd-apply` actors in one message when their
-tasks have no dependencies between them and write disjoint files. Otherwise run them in sequence.
+tasks have no dependencies between them (direct or indirect) and write disjoint files. Otherwise run
+them in sequence; a batch may contain just one task.
 Each Apply gets a fresh actor. When the route includes Verify, run it after the last Apply,
 not once per batch. Verify remains optional on low as described in section 2.
 
 Parallel Apply actors run no repository-wide formatters, generators, installs, lockfile updates
 or checks that rewrite shared outputs (such as a clean build); they name what they need and you
-run it after the batch. After the last returns and its diff check passes, run one integration
-check over the combined change before Verify or the next batch; a failure there is a failed
+run it after the batch. After all actors in the batch return and each diff passes its ownership check,
+run one integration check over the combined change from the coordinator's check plan before Verify or the next
+batch (also for singleton batches when required by the handoff); a failure there is a failed
 Apply for the tasks involved. When it is a reported check selected under step 2, with the same
 command and working directory and the same checked state, it also serves as the batch's spot check:
 run it once. A different command keeps both runs.
@@ -261,8 +278,9 @@ with the last approved scope, acceptance, material design constraints and requir
   artifact in place of Plan on old runs), plus available exploration and amendments.
   Do not require missing documents from another route or revive superseded decisions. Verify
   independently checks requirements, scenarios, tasks and relevant decisions against current code.
-  Also pass the combined-change integration result (command, result, checked state) for reuse
-  under Verify's rules.
+  Pass the route's execution table and cards, reverse coverage with proof owners, gate dispositions
+  and the whole-change check plan when available. Also pass the combined-change integration result
+  (command, result, checked state) for reuse under Verify's rules.
 - A pre-existing/environmental failure needs comparable cause/diagnostic evidence, not matching
   test names or a passing rerun alone. It does not require unrelated repairs, but cannot excuse
   missing required acceptance evidence. Missing services or unknown causes remain visible gaps.

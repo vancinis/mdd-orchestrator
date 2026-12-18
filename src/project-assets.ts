@@ -11,6 +11,7 @@ export const MDD_CONTRACTS = Object.freeze([
   'assets/opencode/contracts/workflow.md',
   'assets/opencode/contracts/run-file.md',
   'assets/opencode/contracts/actor.md',
+  'assets/opencode/contracts/task-graph.md',
 ]);
 
 /** Assets installed into the user's OpenCode config, where the host resolves them by name. */

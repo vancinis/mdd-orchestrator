@@ -42,6 +42,10 @@ test('package dry-run includes runnable build and exact owned assets without pri
     assert.ok(files.includes(file), file);
   }
   const retired = 'assets/opencode/agents/mdd-design.md';
+  const taskGraph = 'assets/opencode/contracts/task-graph.md';
+  assert.ok(MDD_PACKAGED_ASSETS.includes(taskGraph), `${taskGraph} must be registered for packaging`);
+  assert.ok(files.includes(taskGraph), `${taskGraph} must be packaged`);
+  assert.ok(!MDD_ASSETS.includes(taskGraph), `${taskGraph} must not be installed on its own`);
   assert.ok(!MDD_ASSETS.includes(retired), `${retired} must not be installed`);
   assert.ok(!files.includes(retired), `${retired} must not be packaged`);
   for (const suffix of ['SKILL.md', 'references/prompts-and-formats.md']) {

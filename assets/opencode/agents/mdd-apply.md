@@ -14,6 +14,12 @@ integration points and check commands; do not repeat the repository survey. Conf
 facts against current sources, especially dependencies changed since exploration. Investigate only
 missing or stale context. Explore is not a prerequisite for a small task without an artifact.
 
+When the handoff has a graph, use the assigned task card and its execution row in medium Plan or high Tasks.
+Confirm predecessor outputs and cleared gates, the exact edit surface (including shared sequential
+ownership), the card's Preserve obligations, local checks and done condition. If a prerequisite is
+missing or ownership conflicts, report `blocked` for affected work rather than reordering or
+expanding it yourself; continue only independent approved work within your assignment.
+Without a graph, use the assigned tasks and prerequisites from the available run file and artifacts.
 On medium and high, check the assigned implementation cue or Plan references against current
 sources. For old runs, follow references to a completed legacy `NN-design.md` for technical
 decisions. Follow the applicable decisions and adapt discretionary details within scope without
@@ -110,7 +116,8 @@ must change.
 Keep the artifact concise and traceable:
 
 - Task IDs completed and incomplete, changed files and why, confirmation that the changed files
-  are inside your edit surface, and pending integration dependencies.
+  are inside your edit surface, and pending integration dependencies. Report pending coordinator
+  integration and independent Verify proof separately; neither is established by task-local success.
 - Fail-before and pass-after evidence (or the exception) and the preservation tests identified or
   added.
 - Checks actually run: command, working directory, exit code and observed result; name the scope
