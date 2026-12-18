@@ -15,8 +15,24 @@ npm test
 ```
 
 `npm test` limpia `dist/`, compila y ejecuta `tests/*.test.mjs` con el entorno de usuario aislado.
-Para iterar sobre archivos concretos, primero compilá con `npm run build` si no tenés un `dist/`
-actualizado y conservá el módulo de aislamiento:
+Sigue siendo la validación completa obligatoria en CI y antes de publicar.
+
+### Iterar sin recompilar en cada ejecución
+
+Desde la raíz, con las dependencias instaladas, ejecutá `npm run build` antes del primer uso
+si no tenés `dist/` y volvé a compilar después de cambiar el código fuente. Las dos rutas
+locales usan ese build y aíslan el entorno de usuario:
+
+| Comando | Qué ejecuta |
+|---|---|
+| `npm run test:fast` | Seis archivos: `context-notice`, `docs`, `explain-skill`, `ship-skill`, `tui` y `workflows`. No recompila ni permite procesos hijos, así que las pruebas no pueden ejecutar Git ni lanzar otro npm. |
+| `npm run test:integration` | El resto de `tests/*.test.mjs`, incluidos los archivos de prueba nuevos por defecto. Permite procesos hijos y tampoco recompila. |
+
+La restricción de `test:fast` detecta dependencias de procesos hijos; no es un sandbox de
+seguridad. Ninguna de las rutas sustituye a `npm test` ni comprueba si `dist/` está actualizado.
+
+Para iterar sobre archivos concretos, usá el mismo `dist/` actualizado y conservá el módulo
+de aislamiento:
 
 ```powershell
 node --import ./tests/isolate-home.mjs --test tests/docs.test.mjs tests/pack.test.mjs
