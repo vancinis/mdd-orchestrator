@@ -47,7 +47,7 @@ sistemas imprime la línea `export` para tu perfil de shell. Abrí una terminal 
 
 | Ubicación bajo la raíz de OpenCode | Propósito |
 |---|---|
-| `agents/mdd-*.md` | Los 14 agentes, con los contratos ya incluidos |
+| `agents/mdd-*.md` | Los 13 agentes, con los contratos ya incluidos |
 | `skills/mdd-cleanup`, `mdd-doc`, `mdd-pr-body`, `mdd-judgment-day`, `mdd-grill`, `mdd-explain`, `mdd-ship` | Skills de MDD |
 | `commands/ship.md` | Comando `/ship` de OpenCode |
 | `plugins/mdd.ts` | Cargador del plugin |
@@ -512,9 +512,14 @@ se escribe hasta **Guardar y salir**) o a mano. Esquema:
 | `profiles.<nombre>.context.checkpoint` | `true` o `false`: punto de control al compactar | `true` |
 | `profiles.<nombre>.context.noticeThreshold` | Entero de 10 a 95: porcentaje del límite de contexto | `70` |
 
-**Roles con modelo configurable (14):** `orchestrator`, `mdd-explore`, `mdd-risk`, `mdd-plan`,
-`mdd-propose`, `mdd-spec`, `mdd-design`, `mdd-tasks`, `mdd-apply`, `mdd-verify`, `mdd-security`,
+**Roles con modelo configurable (13):** `orchestrator`, `mdd-explore`, `mdd-risk`, `mdd-plan`,
+`mdd-propose`, `mdd-spec`, `mdd-tasks`, `mdd-apply`, `mdd-verify`, `mdd-security`,
 `mdd-jd-judge-a`, `mdd-jd-judge-b` y `mdd-jd-fix`.
+
+`models.mdd-design` es un alias obsoleto aceptado por compatibilidad. En cada perfil se usa
+como modelo de `mdd-plan` solo si no hay un valor para `models.mdd-plan`. Si están las dos claves,
+se validan ambos valores y gana `models.mdd-plan`. Cargar el archivo no lo modifica; al guardar
+desde MDD se escriben solo los roles actuales.
 
 Perfiles desde la terminal: `mdd-ai profile list | create <nombre> | use <nombre>`.
 

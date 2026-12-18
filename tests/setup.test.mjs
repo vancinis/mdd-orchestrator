@@ -163,7 +163,7 @@ test('installed run guidance carries checkpoints, iteration layout and record-re
     '## Now', 'history.md', 'i<n>-<slug>/', 'evidence/', 'MDD context notice',
     'same actor session', 'at milestones', 'without adding Now', 'last run file you write', 'then rewrite Now',
   ]) assert.ok(orchestrator.includes(anchor), anchor);
-  for (const name of ['explore', 'risk', 'propose', 'plan', 'spec', 'design', 'tasks', 'apply', 'verify']) {
+  for (const name of ['explore', 'risk', 'propose', 'plan', 'spec', 'tasks', 'apply', 'verify']) {
     assert.match(readAgent(`mdd-${name}`), /^## Record$/m, name);
   }
   assert.match(readAgent('mdd-verify'), /runs\/<id>\/evidence\//);
@@ -290,7 +290,7 @@ test('installed coordinator and actors distinguish material scope from correctio
   assert.match(correction, /Stop automatic repair of that chain if the first round shows no net progress or the second leaves gaps/);
   assert.match(correction, /If linkage is unknown, record it and seek a minimal comparison before granting a fresh budget/);
   assert.match(verify, /causal link or uncertainty.*before and after.*combined acceptance/);
-  assert.match(installed('design'), /before committing dependent work.*smallest faithful probe.*success criterion.*fallback/);
+  assert.match(installed('plan'), /before committing dependent work.*smallest faithful probe.*success criterion.*fallback/);
 });
 
 test('installed coordinator spot-checks reported checks', t => {
@@ -332,12 +332,31 @@ test('installed agents deliver task-specific implementation guidance', t => {
 
   assert.match(installed('plan'), /in the task description, name the chosen approach and the relevant source seam or constraint/);
   assert.match(installed('plan'), /Leave obvious mechanics to Apply/);
-  assert.match(installed('tasks'), /point to the relevant Design section or decision ID in the Design artifact rather than repeating it/);
+  assert.match(installed('tasks'), /point to the relevant Plan section or decision ID in the Plan artifact rather than repeating it/);
   assert.match(installed('orchestrator'), /For medium Apply, point to the assigned Plan task and its implementation cue, if any/);
-  assert.match(installed('orchestrator'), /For high Apply, point to the assigned Tasks entry and pass its selected Design section or decision ID with the artifact path, not the Design prose/);
-  assert.match(installed('apply'), /On medium and high, check the assigned implementation cue or Design references against current sources/);
+  assert.match(installed('orchestrator'), /For high Apply, point to the assigned Tasks entry and pass its selected Plan section or decision ID with the artifact path, not the Plan prose/);
+  assert.match(installed('apply'), /On medium and high, check the assigned implementation cue or Plan references against current sources/);
   assert.match(installed('apply'), /adapt discretionary details within scope without seeking approval/);
   assert.match(installed('apply'), /material contradiction.*?report the conflict and evidence using the existing `blocked` or `failed` outcome/);
+});
+
+test('installed Plan and routing guidance cover both routes and distinguish legacy resume cases', t => {
+  const root = fixture(t);
+  initProject(root);
+  const installed = name => fs.readFileSync(join(root, `agents/mdd-${name}.md`), 'utf8').replace(/\s+/g, ' ');
+  const plan = installed('plan');
+  const coordinator = installed('orchestrator');
+  assert.match(plan, /same technical quality standard on medium and high/);
+  assert.match(plan, /\*\*Medium\*\*:.*?Acceptance.*?Decisions.*?Tasks.*?Checks/);
+  assert.match(plan, /\*\*High\*\*:.*?approved Propose and Spec.*?requirement-linked.*?simple local change.*?`mdd-tasks`/);
+  assert.match(plan, /route-changing uncertainty.*?`blocked`.*?dependent Apply.*?high route/);
+  assert.match(plan, /no solution within approved scope.*?`failed`/);
+  assert.match(coordinator, /`mdd-explore` \(if needed\) → `mdd-plan` → `mdd-apply`/);
+  assert.match(coordinator, /`mdd-explore` → `mdd-propose` → `mdd-spec` → `mdd-plan` → `mdd-tasks` → `mdd-apply`.*?→ `mdd-verify`/);
+  assert.match(coordinator, /completed legacy `NN-design\.md` remains valid downstream input/);
+  assert.match(coordinator, /Only a pending legacy `mdd-design` dispatch maps to high-route `mdd-plan` with the same prior inputs/);
+  assert.match(installed('verify'), /Plan for interfaces\/failure handling\/compatibility\/rollout decisions, and Tasks for coverage/);
+  for (const name of ['tasks', 'apply', 'verify']) assert.match(installed(name), /completed legacy `NN-design\.md`/);
 });
 
 // Checks delivery of the guidance into installed agents only, not agent compliance or speed.
@@ -345,11 +364,10 @@ test('installed guidance builds tests at the cheapest faithful layer and reuses 
   const root = fixture(t);
   initProject(root);
   const expected = {
-    'mdd-design': ['cheapest faithful test layer', 'where the guarantee depends on that boundary'],
     'mdd-apply': ['at the cheapest faithful layer', 'when timing logic is the subject', 'a lower-level test does not replace them',
       'a variant that depends on that boundary still needs a real test', 'do not repeat a full end-to-end flow for each variant or requirement',
       'task-local checks the plan or tasks assign', 'without sharing mutable state between tests'],
-    'mdd-plan': ['task-local checks Apply runs', 'not in every task'],
+    'mdd-plan': ['task-local checks Apply runs', 'not in every task', 'cheapest faithful test layer', 'where the guarantee depends on that boundary'],
     'mdd-tasks': ['task-local checks Apply runs', 'not in every task'],
     'mdd-verify': ['combined-change integration check', 'cheapest layer that can expose the risk',
       'Do not rebuild a costly scenario matrix', 'Do not silently omit a required check'],
@@ -491,7 +509,7 @@ test('installed reporting guidance explains results, continues without pausing a
 
   assert.doesNotMatch(orchestrator, /zero token|no token cost|prevents? compaction/i, 'N2');
   assert.equal(AGENTS.some(name => /report/.test(name)), false, 'N1: no reporting agent');
-  const routeActors = ['explore', 'risk', 'plan', 'propose', 'spec', 'design', 'tasks', 'apply', 'verify'];
+  const routeActors = ['explore', 'risk', 'plan', 'propose', 'spec', 'tasks', 'apply', 'verify'];
   for (const name of routeActors) {
     const actor = flat(`agents/mdd-${name}.md`);
     has(actor, 'explains your result to the user from this report', `A17 ${name}`);
@@ -615,6 +633,54 @@ test('update replaces a recorded older composed agent but refuses a user-edited 
   const before = snapshot(root);
   assert.throws(() => initProject(root, true), /refuses to overwrite different content: agents\/mdd-plan.md/);
   assert.throws(() => initProject(root), /refuses to overwrite/);
+  assert.deepEqual(snapshot(root), before);
+});
+
+const retiredDesign = 'agents/mdd-design.md';
+const setupLedger = 'mdd/setup-assets.json';
+
+function legacyDesignFixture(t, recorded = true) {
+  const root = fixture(t);
+  initProject(root);
+  fs.writeFileSync(join(root, retiredDesign), '# Legacy Design\n');
+  fs.writeFileSync(join(root, 'agents/custom.md'), 'unrelated agent');
+  if (recorded) {
+    const ledger = join(root, setupLedger);
+    const manifest = JSON.parse(fs.readFileSync(ledger, 'utf8'));
+    manifest[retiredDesign] = assetText(root, retiredDesign).digest;
+    fs.writeFileSync(ledger, JSON.stringify(manifest));
+  }
+  return root;
+}
+
+test('legacy Design retirement removes only the unchanged recorded asset and is idempotent', t => {
+  const root = legacyDesignFixture(t);
+  assert.equal(planProject(root, true).find(file => file.name === retiredDesign)?.action, 'remove');
+  initProject(root, true);
+  assert.equal(fs.existsSync(join(root, retiredDesign)), false);
+  assert.equal(Object.hasOwn(JSON.parse(fs.readFileSync(join(root, setupLedger), 'utf8')), retiredDesign), false);
+  assert.equal(fs.readFileSync(join(root, 'agents/custom.md'), 'utf8'), 'unrelated agent');
+  const before = snapshot(root);
+  assert.equal(initProject(root, true).created, 0);
+  assert.deepEqual(snapshot(root), before);
+});
+
+test('legacy Design retirement refuses edited recorded bytes before any setup writes', t => {
+  const root = legacyDesignFixture(t);
+  fs.writeFileSync(join(root, retiredDesign), 'user edit');
+  fs.rmSync(join(root, LOADER_PATH)); // Setup would otherwise make a visible write.
+  const before = snapshot(root);
+  const reconciliation = /agents\/mdd-design\.md.*reconciled explicitly/;
+  assert.throws(() => planProject(root, true), reconciliation);
+  assert.throws(() => initProject(root, true), reconciliation);
+  assert.deepEqual(snapshot(root), before);
+});
+
+test('legacy Design retirement preserves an unrecorded copy without claiming it', t => {
+  const root = legacyDesignFixture(t, false);
+  const before = snapshot(root);
+  assert.equal(planProject(root, true).some(file => file.name === retiredDesign), false);
+  initProject(root, true);
   assert.deepEqual(snapshot(root), before);
 });
 

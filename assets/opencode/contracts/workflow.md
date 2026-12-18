@@ -24,12 +24,18 @@ Pick the lightest level that still gives a trustworthy result. Record it in the 
 |---|---|---|
 | **low** | Clear request, few files, no real design decision | `mdd-apply` → checks you run yourself. Add `mdd-explore` first if the context is unknown, `mdd-verify` at the end if the checks are not trivial. |
 | **medium** | Several files or steps, requirements clear, some decisions | `mdd-explore` (if needed) → `mdd-plan` → `mdd-apply` (one per plan batch) → `mdd-verify` |
-| **high** | New capability, unclear requirements, public API, data, security or cross-cutting change | `mdd-explore` → `mdd-propose` → `mdd-spec` → `mdd-design` → `mdd-tasks` → `mdd-apply` (one per task batch) → `mdd-verify` |
+| **high** | New capability, unclear requirements, public API, data, security or cross-cutting change | `mdd-explore` → `mdd-propose` → `mdd-spec` → `mdd-plan` → `mdd-tasks` → `mdd-apply` (one per task batch) → `mdd-verify` |
 
 - Unsure between levels: dispatch `mdd-risk` with the request and what you know; follow its
   recommendation unless the user says otherwise.
 - Escalate when the work proves larger than the level you chose: record why in the run file and
   continue with the missing actors. Keep work already done. Do not downgrade silently.
+- Plan uses one quality standard: medium integrates acceptance, decisions, tasks and checks;
+  high feeds approved Propose and Spec into Plan and hands Plan's technical decisions to independent
+  Tasks. When medium Plan returns `blocked` for route-changing uncertainty, do not dispatch dependent
+  Apply. Record the affected IDs and evidence, escalate to high and resume at the earliest missing or
+  invalidated phase, subject to section 5. If a requirement cannot be satisfied within approved scope,
+  retain the `failed` outcome and seek a revised requirement or bounds rather than dispatching Apply.
 - You may skip an actor when its output already exists (for example the user supplied a spec).
   Write the reason in the log.
 - Before a high-level run with many open decisions, or when the user asks to be questioned first,
@@ -84,9 +90,11 @@ dependencies and relevant checks. Do not request another repository survey when 
 already exists; Apply confirms current task-critical facts and fills only the gaps. Exploration
 is not a new prerequisite for direct or small changes.
 
-For medium Apply, point to the assigned Plan task and its implementation cue, if any. For high
-Apply, point to the assigned Tasks entry and pass its selected Design section or decision ID with
-the artifact path, not the Design prose.
+For high Plan, pass approved Propose and Spec and available exploration; for Tasks, pass Spec
+and Plan. For medium Apply, point to the assigned Plan task and its implementation cue, if any. For high
+Apply, point to the assigned Tasks entry and pass its selected Plan section or decision ID with
+the artifact path, not the Plan prose. On old runs with completed legacy design decisions, pass
+the original artifact path and reference instead.
 
 After each actor:
 
@@ -211,7 +219,7 @@ with the last approved scope, acceptance, material design constraints and requir
   support. Otherwise lead with the concrete change or finding. Give the substance of the phase,
   not just the actor name, outcome or artifact link:
   - Explore, Risk: the findings or recommended level that shape the work, and notable risks.
-  - Plan, Propose, Spec, Design, Tasks: what it proposes or decides and why.
+  - Plan, Propose, Spec, Tasks: what it proposes or decides and why.
   - Apply: what actually changed and the checks it ran, with their real results.
   - Verify: what was checked, the real result and any gaps.
   - `failed` or `blocked`: what is wrong or missing, and what happens next.
@@ -229,7 +237,8 @@ with the last approved scope, acceptance, material design constraints and requir
 ## 7. Verify, correct and close
 
 - Give Verify the relevant artifacts for the actual route: acceptance and Apply evidence on low,
-  Plan on medium, Propose/Spec/Design/Tasks on high, plus available exploration and amendments.
+  Plan on medium, Propose/Spec/Plan/Tasks on high (or the completed legacy technical decision
+  artifact in place of Plan on old runs), plus available exploration and amendments.
   Do not require missing documents from another route or revive superseded decisions. Verify
   independently checks requirements, scenarios, tasks and relevant decisions against current code.
   Also pass the combined-change integration result (command, result, checked state) for reuse
@@ -303,6 +312,10 @@ for the next action and inputs, not Log/history. Recover incomplete Now from aut
 sections/reports or narrow follow-up; expose unknowns and recovery. For legacy runs resume from
 sections and log without adding Now or moving files. Read mirrors only as Persistence says
 (see **Optional tools** below).
+A completed legacy `NN-design.md` remains valid downstream input; preserve its path, decision IDs
+and history. Only a pending legacy `mdd-design` dispatch maps to high-route `mdd-plan` with the same
+prior inputs. Reserve a Plan artifact for the new dispatch under the normal naming rules; do not
+rename, regenerate or retroactively relabel completed artifacts or phases.
 Tell the user where it stopped and continue after confirmation. Follow the checkpoint links to
 recover pending or approved bounds, affected work and gates, and per-chain correction history.
 Confirmation to resume is not approval of a material proposal; apply section 5.

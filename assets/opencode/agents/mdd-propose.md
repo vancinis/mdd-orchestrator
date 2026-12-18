@@ -13,7 +13,7 @@ scope expansion for a decision instead of silently incorporating it.
 
 Separate observed evidence, constraints and assumptions so later actors know what is settled and
 what still needs confirmation. Reference the exploration's findings instead of repeating them;
-investigate only gaps that affect scope or acceptance. List the questions specification and design
+investigate only gaps that affect scope or acceptance. List the questions Spec and Plan
 must answer, and put decisions only the user can make under `## Questions`.
 
 This phase proposes: do not implement the change.

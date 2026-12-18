@@ -66,7 +66,7 @@ El orquestador decide el **nivel** según el pedido, y podés pedirle otro:
 |---|---|---|
 | **low** | Pedido claro, pocos archivos | `apply` → checks (más `explore` o `verify` si hacen falta) |
 | **medium** | Varios pasos, requisitos claros | `explore` → `plan` → `apply` → `verify` |
-| **high** | Capacidad nueva, requisitos abiertos, API pública, datos o seguridad | `explore` → `propose` → `spec` → `design` → `tasks` → `apply` → `verify` |
+| **high** | Capacidad nueva, requisitos abiertos, API pública, datos o seguridad | `explore` → `propose` → `spec` → `plan` → `tasks` → `apply` → `verify` |
 
 - **Modo automático:** avanza de actor en actor y solo pregunta decisiones que son tuyas.
 - **Modo interactivo:** pregunta antes de cada actor (`Continuar`, `Ajustar`, `Pausar`).
@@ -149,8 +149,8 @@ se aplica al reiniciar OpenCode.
 | `mdd-orchestrator` | Agente primario: decide, delega, pregunta, registra y te resume en español. También trabaja directo. |
 | `mdd-explore` | Investiga y reporta hallazgos concretos con rutas y líneas. |
 | `mdd-risk` | Evalúa complejidad e impacto y recomienda un nivel. |
-| `mdd-plan` | Plan compacto: aceptación, decisiones, tareas y checks. |
-| `mdd-propose` · `mdd-spec` · `mdd-design` · `mdd-tasks` | Planificación completa del nivel high. |
+| `mdd-plan` | En medium integra aceptación, decisiones, tareas y checks; en high toma las decisiones técnicas a partir de la propuesta y la especificación. |
+| `mdd-propose` · `mdd-spec` · `mdd-tasks` | En high, delimitan el alcance, especifican los requisitos y convierten las decisiones de Plan en tareas verificables, respectivamente. |
 | `mdd-apply` | Implementa las tareas asignadas y corre checks enfocados. |
 | `mdd-verify` | Corre los checks y compara con requisitos y plan, sin reparar código. |
 | `mdd-security` | Revisión de seguridad de solo lectura (git y lectura de archivos). |
@@ -200,7 +200,9 @@ código: [docs/architecture.md](docs/architecture.md).
 
 ## Configuración
 
-`mdd-ai config` edita perfiles, el modelo de cada agente y las preferencias (`mode` y `summary`).
+`mdd-ai config` edita perfiles, los modelos de los 13 roles actuales y las preferencias (`mode` y `summary`).
+El alias obsoleto `models.mdd-design` se lee como `models.mdd-plan` si falta este último; la lectura
+no cambia el archivo y el guardado desde MDD usa solo los roles actuales.
 Referencia completa: [docs/installation.md](docs/installation.md#configuración).
 
 | Comando | Qué hace |
@@ -219,7 +221,7 @@ Referencia completa: [docs/installation.md](docs/installation.md#configuración)
 .
 ├── assets/opencode/
 │   ├── contracts/        guías que se insertan en los agentes
-│   ├── agents/           los 14 agentes
+│   ├── agents/           los 13 agentes
 │   ├── commands/
 │   │   └── ship.md       /ship
 │   └── skills/           mdd-grill, mdd-pr-body, mdd-judgment-day, mdd-doc, mdd-explain, mdd-cleanup, mdd-ship

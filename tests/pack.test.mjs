@@ -36,11 +36,14 @@ test('package dry-run includes runnable build and exact owned assets without pri
   });
   assertPack(output, started);
   const files = JSON.parse(output.stdout)[0].files.map(file => file.path);
-  for (const role of ['mdd-jd-judge-a', 'mdd-jd-judge-b', 'mdd-jd-fix']) {
+  for (const role of ['mdd-plan', 'mdd-tasks', 'mdd-jd-judge-a', 'mdd-jd-judge-b', 'mdd-jd-fix']) {
     const file = `assets/opencode/agents/${role}.md`;
     assert.ok(MDD_ASSETS.includes(file), file);
     assert.ok(files.includes(file), file);
   }
+  const retired = 'assets/opencode/agents/mdd-design.md';
+  assert.ok(!MDD_ASSETS.includes(retired), `${retired} must not be installed`);
+  assert.ok(!files.includes(retired), `${retired} must not be packaged`);
   for (const suffix of ['SKILL.md', 'references/prompts-and-formats.md']) {
     const file = `assets/opencode/skills/mdd-judgment-day/${suffix}`;
     assert.ok(MDD_ASSETS.includes(file), file); assert.ok(files.includes(file), file);

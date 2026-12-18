@@ -145,6 +145,9 @@ updated: 2026-11-02
 - Legacy runs keep their format on mere resume. When doing new work, adopt these rules:
   root artifacts count as I1, root corrections take the next number, and later iterations
   get their own folder. Leave old artifacts and legacy log lines in place.
+- Keep completed legacy `NN-design.md` links as technical decision input. Only a pending legacy
+  Design dispatch is recorded as a new high Plan dispatch with the same prior inputs and a Plan
+  artifact path; do not rewrite historical paths or phase names.
 - Quote the user's request exactly. Everything else is written in English.
 - Record only what actually happened. Never list an unrun check as executed or passed.
 - Record the checked revision and relevant uncommitted changes under Verification, with command

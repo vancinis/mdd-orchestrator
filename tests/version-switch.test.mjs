@@ -38,12 +38,17 @@ function patched(text, from, to) {
 }
 
 /** The repository's compiled probe-contract modules and real assets, as plain files (the shared fixture's own copy is overwritten). */
-function realFiles(version, { dropCleanup = false, dropShip = false, extraSkill = false, acceptX = false, manager = 0, agent = true } = {}) {
+function realFiles(version, { dropCleanup = false, dropShip = false, extraSkill = false, acceptX = false, manager = 0, agent = true, legacyDesign = false } = {}) {
   const files = { '.gitignore': '/dist\n/node_modules\n' };
   for (const name of ['project-assets', 'settings', 'setup', 'safe-paths', 'local-files', 'validation']) files[`vendor/dist/${name}.js`] = read('dist', `${name}.js`);
   for (const [rel, text] of Object.entries(walkText(join(REPO_ROOT, 'assets', 'opencode')))) files[`assets/opencode/${rel}`] = text;
   if (agent) files['assets/opencode/agents/mdd-apply.md'] = `# apply ${version}\n`;
   let list = files['vendor/dist/project-assets.js'];
+  if (legacyDesign) {
+    const design = 'assets/opencode/agents/mdd-design.md';
+    list = patched(list, "'assets/opencode/skills/mdd-cleanup/SKILL.md',", `'${design}', 'assets/opencode/skills/mdd-cleanup/SKILL.md',`);
+    files[design] = '# Legacy Design\n';
+  }
   if (dropCleanup) list = patched(list, "'assets/opencode/skills/mdd-cleanup/SKILL.md', ", '');
   if (dropShip) list = patched(list, "'assets/opencode/commands/ship.md',", '');
   if (extraSkill) {
@@ -60,7 +65,7 @@ function realFiles(version, { dropCleanup = false, dropShip = false, extraSkill 
 }
 
 const SPECS = {
-  v020: { version: '0.2.0', files: realFiles('0.2.0') },
+  v020: { version: '0.2.0', files: realFiles('0.2.0', { legacyDesign: true }) },
   v030: { version: '0.3.0', files: realFiles('0.3.0', { dropCleanup: true, dropShip: true }) },
   v040: { version: '0.4.0-preview.1', files: realFiles('0.4.0-preview.1', { dropCleanup: true, extraSkill: true, acceptX: true, manager: 2 }) },
 };
@@ -227,8 +232,11 @@ test('S1/S2/S3/S35: switch backs up before the first change, replaces edited and
 
   // Hand edits: one replaced agent, one removed skill file, one unrelated file.
   const edited = join(ctx.root, 'agents', 'mdd-apply.md');
+  const design = join(ctx.root, 'agents', 'mdd-design.md');
   const removedSkill = join(ctx.root, 'skills', 'mdd-cleanup', 'SKILL.md');
   writeFileSync(edited, 'hand edited agent\n');
+  assert.equal(readFileSync(design, 'utf8'), '# Legacy Design\n');
+  writeFileSync(design, 'hand edited Design\n');
   writeFileSync(removedSkill, 'hand edited skill\n');
   writeFileSync(join(ctx.root, 'agents', 'custom.md'), 'mine\n');
   writeFileSync(join(ctx.paths.ownedRoot, 'mdd.config.json'), BASE_CONFIG);
@@ -244,6 +252,7 @@ test('S1/S2/S3/S35: switch backs up before the first change, replaces edited and
       seen.backup = sets[0];
       seen.configBytes = sets[0] && readFileSync(join(sets[0].dir, 'mdd.config.json'), 'utf8');
       seen.editedBytes = sets[0] && readFileSync(join(sets[0].dir, 'assets', 'agents', 'mdd-apply.md'), 'utf8');
+      seen.designBytes = sets[0] && readFileSync(join(sets[0].dir, 'assets', 'agents', 'mdd-design.md'), 'utf8');
       seen.journal = readJournal(ctx.vp)?.phase;
     },
   });
@@ -252,8 +261,10 @@ test('S1/S2/S3/S35: switch backs up before the first change, replaces edited and
   assert.equal(seen.journal, 'activating');
   assert.equal(seen.configBytes, BASE_CONFIG);
   assert.equal(seen.editedBytes, 'hand edited agent\n');
+  assert.equal(seen.designBytes, 'hand edited Design\n');
   assertInstalled(ctx, 'v030');
   assert.ok(!existsSync(ship), 'ship command removed by v030');
+  assert.ok(!existsSync(design), 'target-absent Design removed by v030');
   assert.equal(readFileSync(mine, 'utf8'), 'my command\n');
   assert.equal(readFileSync(join(ctx.root, 'agents', 'custom.md'), 'utf8'), 'mine\n');
   assert.ok(!existsSync(join(ctx.root, 'skills', 'mdd-cleanup')), 'removed skill and its empty directory are gone');
@@ -264,8 +275,9 @@ test('S1/S2/S3/S35: switch backs up before the first change, replaces edited and
   assert.equal(manifest.complete, true);
   const editedFlags = Object.fromEntries(manifest.assets.map(asset => [asset.path, [asset.edited, asset.action]]));
   assert.deepEqual(editedFlags['agents/mdd-apply.md'], [true, 'replace']);
+  assert.deepEqual(editedFlags['agents/mdd-design.md'], [true, 'remove']);
   assert.deepEqual(editedFlags['skills/mdd-cleanup/SKILL.md'], [true, 'remove']);
-  assert.deepEqual(result.edited.map(item => item.path).sort(), ['agents/mdd-apply.md', 'skills/mdd-cleanup/SKILL.md']);
+  assert.deepEqual(result.edited.map(item => item.path).sort(), ['agents/mdd-apply.md', 'agents/mdd-design.md', 'skills/mdd-cleanup/SKILL.md']);
   for (const item of result.edited) assert.ok(existsSync(item.backup), item.backup);
   const text = formatSwitchResult(result).join('\n');
   assert.match(text, /Listo: 0\.3\.0 activa/);

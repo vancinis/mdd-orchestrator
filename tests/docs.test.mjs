@@ -248,6 +248,20 @@ test('README and architecture document run state, context recovery and the read-
   }
 });
 
+test('current docs describe unified planning and the legacy model alias', () => {
+  const readme = read('README.md');
+  const architecture = read('docs/architecture.md');
+  const installation = read('docs/installation.md');
+  assert.match(readme, /explore` → `propose` → `spec` → `plan` → `tasks` → `apply` → `verify/);
+  assert.match(architecture, /explore → propose → spec → plan<br\/>→ tasks → apply → verify/);
+  assert.match(installation, /Roles con modelo configurable \(13\)/);
+  for (const doc of [readme, architecture, installation]) {
+    assert.match(doc, /`models\.mdd-design`/);
+    assert.match(doc, /`models\.mdd-plan`/);
+    assert.doesNotMatch(doc, /`mdd-design`/);
+  }
+});
+
 test('context settings and startup-only changes are documented', () => {
   const installation = fs.readFileSync(new URL('../docs/installation.md', import.meta.url), 'utf8');
   for (const key of ['noticeThreshold', 'context.notice', 'context.checkpoint']) assert.ok(installation.includes(key), key);

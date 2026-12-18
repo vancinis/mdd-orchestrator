@@ -141,9 +141,8 @@ don't invent exits for unrun checks. Non-command probes give setup, action and e
 | Explore | Route-changing findings with sources, observation vs inference, unknowns and next action |
 | Risk | Complexity, impact, recommended level, evidence and uncertainty |
 | Propose | Proposed scope/exclusions, assumptions, risks and open decisions |
-| Plan | Changed R/S/D IDs and task rows, scenario mapping and whole-change checks |
+| Plan | Changed R/S/D IDs, requirement-linked technical decisions, applicable interfaces, compatibility/rollout, test seams and probe evidence; medium task rows, coverage and checks; high decision references for Tasks; unresolved gates and medium escalation with affected IDs and evidence |
 | Spec | Acceptance deltas, invariants/exclusions, open decisions and scenario-matrix link |
-| Design | Requirement-linked decisions, interfaces, compatibility/rollout, spike evidence and open decisions |
 | Tasks | Changed task rows, checks, scenario mapping and disjoint batches |
 | Apply | Task/gap dispositions, actual files/surface exceptions, pending integration, fail-before/pass-after or exception, checked-state limits |
 | Verify | Checked state, required-check dispositions, R/S/T/D coverage, external limits and gap cause (`implementation`, `design`, `requirements` or `verification`) |

@@ -4,7 +4,7 @@ import { objectWithKeys, ValidationError } from './validation.js';
 /** Installed MDD agents with per-profile models. `orchestrator` maps to `mdd-orchestrator`. */
 export const MODEL_ROLES = Object.freeze([
   'orchestrator', 'mdd-explore', 'mdd-risk', 'mdd-plan', 'mdd-propose', 'mdd-spec',
-  'mdd-design', 'mdd-tasks', 'mdd-apply', 'mdd-verify', 'mdd-security',
+  'mdd-tasks', 'mdd-apply', 'mdd-verify', 'mdd-security',
   'mdd-jd-judge-a', 'mdd-jd-judge-b', 'mdd-jd-fix',
 ] as const);
 export type ModelRole = typeof MODEL_ROLES[number];
@@ -33,6 +33,8 @@ export type Settings = { version: 1; activeProfile: string; profiles: Record<str
  */
 const RETIRED_SETTINGS = ['engram', 'telemetry', 'workers', 'knowledge', 'guards', 'verify'];
 const RETIRED_ANSWERS = ['certainty', 'artifactStore', 'complexity'];
+const LEGACY_PLAN_ROLE = 'mdd-design';
+const MODEL_INPUT_ROLES = [...MODEL_ROLES, LEGACY_PLAN_ROLE];
 
 export function profileName(value: unknown): string {
   if (typeof value !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(value) ||
@@ -102,9 +104,14 @@ export function parseSettings(value: unknown): Settings {
   const result: Settings = { version: 1, activeProfile: profileName(input.activeProfile), profiles: {} };
   for (const name of names) {
     const profile = objectWithKeys(profiles[name], 'profile', ['models', 'answers', 'subagentModels', 'context']);
-    const models = objectWithKeys(profile.models ?? {}, 'models', MODEL_ROLES);
+    const models = objectWithKeys(profile.models ?? {}, 'models', MODEL_INPUT_ROLES);
     const parsed: NamedProfile = { models: {}, answers: parsePreferences(profile.answers ?? {}) };
     for (const role of MODEL_ROLES) if (Object.hasOwn(models, role)) parsed.models[role] = parseModel(models[role]);
+    if (Object.hasOwn(models, LEGACY_PLAN_ROLE)) {
+      // Validate the alias even when a canonical value takes precedence.
+      const legacyPlan = parseModel(models[LEGACY_PLAN_ROLE]);
+      parsed.models['mdd-plan'] ??= legacyPlan;
+    }
     if (profile.subagentModels !== undefined) {
       const subagents = objectWithKeys(profile.subagentModels, 'subagentModels', NATIVE_SUBAGENTS);
       parsed.subagentModels = {};

@@ -22,7 +22,7 @@ flowchart LR
   U([Usuario]) --> O["mdd-orchestrator<br/>agente primario"]
   O -->|"lee"| C["Contratos<br/>(dentro de su prompt)"]
   O -->|"crea y actualiza"| R[(".mdd/runs/&lt;id&gt;.md")]
-  O -->|"subagente"| A["Actores<br/>explore · risk · plan · propose<br/>spec · design · tasks · apply · verify"]
+  O -->|"subagente"| A["Actores<br/>explore · risk · plan · propose<br/>spec · tasks · apply · verify"]
   A -->|"escriben su artefacto"| D[(".mdd/runs/&lt;id&gt;/NN-actor.md")]
   A -->|"reporte corto con Record"| O
   O -->|"Judgment Day"| J["Jueces A y B"]
@@ -94,7 +94,11 @@ nativos de OpenCode siguen siendo el límite real de lo que un agente puede hace
 ## Qué se aplica por código y qué es guía
 
 La asignación de modelos sigue siendo responsabilidad del plugin, no un motor de enrutamiento.
-`models` configura definiciones de agentes MDD; `subagentModels` es un mapa opcional por perfil
+`models` configura los 13 roles actuales de MDD. Al cargar, `models.mdd-design` funciona como
+alias obsoleto de `models.mdd-plan` solo si falta la clave actual. Se validan ambas claves si
+están presentes. La lectura no escribe el archivo y el guardado conserva solo roles actuales.
+
+`subagentModels` es un mapa opcional por perfil
 solo para `explore` y `general`. Un hook nativo `execute.before` comprueba el agente llamador
 aportado por OpenCode (`mdd-orchestrator`) y el destino de la entrada estructurada de `subagent`.
 Solo agrega un modelo si la llamada es nueva y no tiene uno explícito; no cambia llamadas
@@ -131,7 +135,7 @@ flowchart TD
   DEC -- Sí --> LVL{"Nivel"}
   LVL -- low --> L["apply → checks"]
   LVL -- medium --> M["explore → plan → apply → verify"]
-  LVL -- high --> H["explore → propose → spec → design<br/>→ tasks → apply → verify"]
+  LVL -- high --> H["explore → propose → spec → plan<br/>→ tasks → apply → verify"]
   L --> V{"¿Verificado?"}
   M --> V
   H --> V

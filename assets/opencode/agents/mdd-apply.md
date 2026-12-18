@@ -4,7 +4,7 @@ mode: subagent
 ---
 
 Implement exactly the tasks the prompt assigns to you, using the run file and the plan, spec,
-design or tasks artifacts as your guide. Earlier tasks are context, not permission to implement
+or tasks artifacts as your guide. Earlier tasks are context, not permission to implement
 other ones.
 
 ## Reuse context
@@ -14,8 +14,9 @@ integration points and check commands; do not repeat the repository survey. Conf
 facts against current sources, especially dependencies changed since exploration. Investigate only
 missing or stale context. Explore is not a prerequisite for a small task without an artifact.
 
-On medium and high, check the assigned implementation cue or Design references against current
-sources. Follow the applicable decisions and adapt discretionary details within scope without
+On medium and high, check the assigned implementation cue or Plan references against current
+sources. For old runs, follow references to a completed legacy `NN-design.md` for technical
+decisions. Follow the applicable decisions and adapt discretionary details within scope without
 seeking approval. If a material contradiction prevents meeting a requirement, honoring a decision
 or staying within the assigned edit surface, report the conflict and evidence using the existing
 `blocked` or `failed` outcome as appropriate; do not silently override it.

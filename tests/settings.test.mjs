@@ -35,7 +35,36 @@ test('settings round trip profiles, every model role, nested model paths and pre
   if (process.platform !== 'win32') assert.equal(fs.statSync(join(root, 'mdd.config.json')).mode & 0o777, 0o600);
 });
 
+test('legacy Design models migrate per profile without rewriting on load and save canonically', t => {
+  const root = fixture(t);
+  const target = join(root, 'mdd.config.json');
+  const input = defaultSettings();
+  input.profiles.default.models = { 'mdd-design': 'provider/team/legacy#high', 'mdd-apply': 'provider/apply' };
+  input.profiles.work = { models: { 'mdd-design': 'provider/legacy', 'mdd-plan': 'provider/current' }, answers: {} };
+  input.activeProfile = 'work';
+  const original = Buffer.from(`${JSON.stringify(input)}\r\n`);
+  fs.writeFileSync(target, original);
+  const loaded = loadSettings(root);
+  assert.deepEqual(fs.readFileSync(target), original);
+  assert.deepEqual(loaded.profiles.default.models, { 'mdd-plan': 'provider/team/legacy#high', 'mdd-apply': 'provider/apply' });
+  assert.deepEqual(activeProfile(loaded).models, { 'mdd-plan': 'provider/current' });
+  assert.deepEqual(saveSettings(root, input), loaded);
+  assert.deepEqual(JSON.parse(fs.readFileSync(target, 'utf8')), loaded);
+});
+
+test('invalid legacy Design models are rejected even when a valid Plan model is present', () => {
+  for (const value of [null, '', 'no-provider', 'provider/model#']) {
+    for (const models of [{ 'mdd-design': value }, { 'mdd-design': value, 'mdd-plan': 'provider/current' }]) {
+      const input = defaultSettings();
+      input.profiles.default.models = models;
+      assert.throws(() => parseSettings(input), /Model must be provider\/model/);
+    }
+  }
+});
+
 test('every model role maps to an installed agent', () => {
+  assert.equal(MODEL_ROLES.length, 13);
+  assert.ok(!MODEL_ROLES.includes('mdd-design'));
   assert.equal(agentFor('orchestrator'), 'mdd-orchestrator');
   for (const role of MODEL_ROLES.filter(role => role !== 'orchestrator')) assert.equal(agentFor(role), role);
   for (const role of ['mdd-risk', 'mdd-security', 'mdd-jd-judge-a', 'mdd-jd-judge-b', 'mdd-jd-fix']) assert.ok(MODEL_ROLES.includes(role), role);
@@ -184,7 +213,16 @@ test('fixed destinations and nonregular or hardlinked config cannot escape the r
 test('the documented JSON schema matches the supported roles, preferences and context defaults', async () => {
   const { CONTEXT_DEFAULTS } = await import('../dist/settings.js');
   const schema = JSON.parse(fs.readFileSync(new URL('../docs/mdd-config.schema.json', import.meta.url), 'utf8'));
-  assert.deepEqual(Object.keys(schema.$defs.profile.properties.models.properties), [...MODEL_ROLES]);
+  const { ['mdd-design']: alias, ...roles } = schema.$defs.profile.properties.models.properties;
+  assert.deepEqual(Object.keys(roles), [...MODEL_ROLES]);
+  assert.equal(alias.deprecated, true);
+  assert.equal(alias.$ref, roles['mdd-plan'].$ref);
+  const model = schema.$defs.model;
+  assert.equal(model.type, 'string');
+  assert.equal(model.maxLength, 256);
+  const pattern = new RegExp(model.pattern);
+  assert.match('provider/team/model#high', pattern);
+  assert.doesNotMatch('provider/model#', pattern);
   assert.deepEqual(schema.$defs.profile.properties.answers.properties.mode.enum, [...MODES]);
   assert.deepEqual(schema.$defs.profile.properties.answers.properties.summary.enum, [...SUMMARIES]);
   const context = schema.$defs.profile.properties.context;
