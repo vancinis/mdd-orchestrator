@@ -1,24 +1,24 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, linkSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { basename, dirname, join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { installationPaths } from '../dist/installation-paths.js';
 import { readCurrent } from '../dist/version-manager.js';
-import { discover, npmCli, prepareRelease, showAt, sourcePaths } from '../dist/version-source.js';
+import { discover, prepareRelease, showAt } from '../dist/version-source.js';
 import { acquireLock, createBackup, listBackups, readJournal, readState, versionPaths, writeState } from '../dist/version-store.js';
 import {
   RESTART_COMMAND, SwitchError, adoptInstallation, formatSwitchResult, installedPackageDigest, recover, runProbe, switchTo,
 } from '../dist/version-switch.js';
 import { BASELINE } from '../dist/versions.js';
-import { REPO_ROOT, gitIn, makeOrigin, ownedFixture, stateFor, tempDir } from './version-fixtures.mjs';
+import { REPO_ROOT, gitIn, makeOrigin, ownedFixture, packageFiles, stateFor, tempDir } from './version-fixtures.mjs';
 
 const sha = data => createHash('sha256').update(data).digest('hex');
 const hex = bytes => sha(bytes);
 
-// ---------------------------------------------------------------- fixture packages (built once)
+// ---------------------------------------------------------------- fixture packages (written once)
 
 const read = (...parts) => readFileSync(join(REPO_ROOT, ...parts), 'utf8');
 
@@ -68,42 +68,60 @@ const SPECS = {
 const cleanups = [];
 const world = {};
 
-function npmRun(args, cwd) {
-  return execFileSync(process.execPath, [npmCli(), ...args], { cwd, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, npm_config_offline: 'true' } });
+function writeTemplate(tpl, spec) {
+  const packageName = 'my-driven-development';
+  const files = {
+    'dist/cli.js': '#!/usr/bin/env node\n',
+    'dist/opencode-plugin.js': 'export default async () => ({});\n',
+  };
+  for (const [path, text] of Object.entries(packageFiles(spec))) {
+    if (path === 'package.json' || path.startsWith('assets/')) files[path] = text;
+    if (path.startsWith('vendor/dist/')) files[path.slice('vendor/'.length)] = text;
+  }
+  const installed = `node_modules/${packageName}`;
+  for (const [path, text] of Object.entries(files)) {
+    const target = join(tpl, installed, path);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, text);
+  }
+  // Only the injected installer sees these bytes; switchTo still checks their digest.
+  const payload = JSON.stringify(files);
+  const sha256 = sha(payload);
+  const name = `${packageName}-${sha256}.tgz`;
+  const tarball = join(tpl, 'packages', name);
+  mkdirSync(dirname(tarball), { recursive: true });
+  writeFileSync(tarball, payload);
+  const resolved = `file:packages/${name}`;
+  const devDependencies = { [packageName]: resolved };
+  writeFileSync(join(tpl, 'package.json'), `${JSON.stringify({ private: true, devDependencies }, null, 2)}\n`);
+  writeFileSync(join(tpl, 'package-lock.json'), `${JSON.stringify({
+    lockfileVersion: 3, requires: true,
+    packages: { '': { devDependencies }, [installed]: { version: spec.version, resolved, dev: true } },
+  }, null, 2)}\n`);
+  return { tpl, name, prepared: { tarball, sha256 } };
 }
 
 before(() => {
   const t0 = { after: work => cleanups.push(work) };
-  const origin = makeOrigin(t0, Object.values(SPECS).map(spec => ({ version: spec.version, marker: spec.version, files: spec.files })));
-  const builder = ownedFixture(t0);
-  assert.equal(discover(builder.paths, stateFor(origin.url, {})).stale, false);
+  const origin = makeOrigin(t0, Object.values(SPECS).map(spec => ({ ...spec, marker: spec.version })));
   const base = tempDir(t0, 'mdd-tpl-');
-  world.builder = builder;
+  world.originUrl = origin.url;
   world.versions = {};
   for (const [key, spec] of Object.entries(SPECS)) {
-    // The baseline constant pins the real 34a93f6, so fixture tags are described by hand.
-    const tag = { tag: `v${spec.version}`, version: spec.version, commit: origin.commits[spec.version], status: 'eligible' };
-    // Read-only source for the test cases and crash children, independent of the built package.
+    const commit = origin.commits[spec.version];
+    // Read-only source for the test cases and crash children, independent of the installed template.
     const source = join(base, `${key}-source`);
-    gitIn(origin.work, 'worktree', 'add', '--quiet', '--detach', source, tag.commit);
-    const prepared = prepareRelease(builder.lock, tag);
-    // A pre-installed stage per version so most tests skip npm; one test runs the real default install.
-    const tpl = join(base, key);
-    mkdirSync(join(tpl, 'packages'), { recursive: true });
-    const name = `my-driven-development-${prepared.sha256}.tgz`;
-    cpSync(prepared.tarball, join(tpl, 'packages', name));
-    writeFileSync(join(tpl, 'package.json'), '{"private":true}\n');
-    npmRun(['install', join(tpl, 'packages', name), '--prefix', tpl, '--save-dev', '--ignore-scripts', '--no-audit', '--no-fund', '--workspaces=false'], tpl);
+    gitIn(origin.work, 'worktree', 'add', '--quiet', '--detach', source, commit);
     world.versions[key] = {
-      key, version: spec.version, commit: origin.commits[spec.version], prepared, tpl, name, source,
-      identity: { kind: 'release', version: spec.version, commit: origin.commits[spec.version] },
+      key, version: spec.version, commit, source,
+      ...writeTemplate(join(base, key), spec),
+      identity: { kind: 'release', version: spec.version, commit },
     };
   }
 });
 after(() => { for (const work of cleanups.reverse()) { try { work(); } catch { /* best effort */ } } });
 
 const V = key => world.versions[key];
-const sourceOf = () => sourcePaths(world.builder.ownedRoot);
 
 function fixtureSource(root, path) {
   const file = join(root, path);
@@ -316,7 +334,16 @@ test('S32: an already installed exact version changes nothing; an adopted 0.2.0 
 test('S1: the default npm stage install with real Git source produces a coherent activation', async t => {
   const ctx = newInstall(t);
   const v = V('v030');
-  const outcome = await switchTo(ctx.lock, ctx.paths, targetFor(v, { packagedSource: path => showAt(sourceOf(), v.commit, path) }));
+  const builder = ownedFixture(t);
+  const found = discover(builder.paths, stateFor(world.originUrl, {}));
+  assert.equal(found.stale, false);
+  const tag = found.tags.find(tag => tag.tag === 'v0.3.0');
+  assert.equal(tag?.status, 'eligible');
+  assert.equal(tag.commit, v.commit);
+  const outcome = await switchTo(ctx.lock, ctx.paths, targetFor(v, {
+    prepare: () => prepareRelease(builder.lock, tag),
+    packagedSource: path => showAt(builder.paths, tag.commit, path),
+  }));
   assert.equal(outcome.status, 'switched');
   assertInstalled(ctx, 'v030');
   const pkg = JSON.parse(readFileSync(join(ctx.paths.ownedRoot, 'package.json'), 'utf8'));

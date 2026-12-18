@@ -26,6 +26,8 @@
     "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
     "build": "npm run clean && tsc",
     "test": "npm run build && node --import ./tests/isolate-home.mjs --test tests/*.test.mjs",
+    "test:fast": "node scripts/test-selection.mjs fast",
+    "test:integration": "node scripts/test-selection.mjs integration",
     "eval:contracts": "node scripts/eval-contracts.mjs",
     "release": "node scripts/release.mjs",
     "mdd": "node scripts/setup.mjs",

@@ -1180,39 +1180,48 @@ test('batches: at most 5 stables and 5 previews per run, continuation only with 
   const ci = clone(c, 'ci');
   const api = fakeApi({ pulls });
 
-  const plan = await runPlan(ci.git, api, settings);
+  runNumber(api, 1);
+  const plan = await runPlan(ci.git, api, planSettings());
   assert.deepEqual(plan.stables, stables.slice(0, 5));
   assert.equal(plan.stableRemaining, 2);
   assert.deepEqual(plan.previews.map(item => item.number), [1, 2, 3, 4, 5]);
   assert.equal(plan.previewRemaining, 2);
   assert.deepEqual(plan.sources, [...stables.slice(0, 5), ...heads.slice(0, 5)]);
 
-  api.jobs = green(plan.sources);
+  // Even previews with a green verdict must wait if they are outside this run's window.
+  api.jobs = green([...plan.stables, ...heads]);
   const first = await runPublish(ci.git, api, publishSettings());
   assert.equal(first.published.filter(item => item.channel === 'stable').length, 5);
-  assert.equal(first.published.filter(item => item.channel === 'preview').length, 5);
+  assert.deepEqual(first.published.filter(item => item.channel === 'preview').map(item => item.number), [1, 2, 3, 4, 5]);
   assert.deepEqual(first.published.filter(item => item.channel === 'stable').map(item => item.tag), ['v0.3.3', 'v0.3.4', 'v0.3.5', 'v0.3.6', 'v0.3.7']);
   assert.equal(first.backlog, 4);
   assert.equal(first.progress, true);
   assert.equal(first.continue, true);
   assert.equal(first.exitCode, 0);
 
-  // Jobs from the FIRST attempt for the rest do not exist yet; the continuation validates them in its own run.
-  api.jobs = green([...stables, ...heads]);
+  // Run 2 rotates the window over the two remaining previews, so 7 precedes 6.
+  runNumber(api, 2);
+  const next = await runPlan(ci.git, api, planSettings());
+  assert.deepEqual(next.stables, stables.slice(5));
+  assert.deepEqual(next.previews.map(item => item.number), [7, 6]);
+  assert.deepEqual(next.sources, [...stables.slice(5), heads[6], heads[5]]);
+  api.jobs = green(next.sources);
   const second = await runPublish(ci.git, api, publishSettings());
   assert.deepEqual(second.published.filter(item => item.channel === 'stable').map(item => item.tag), ['v0.3.8', 'v0.3.9']);
-  assert.equal(second.published.filter(item => item.channel === 'preview').length, 2);
+  assert.deepEqual(second.published.filter(item => item.channel === 'preview').map(item => item.number), [7, 6]);
   assert.equal(second.backlog, 0);
   assert.equal(second.continue, false);
 
   const before = remoteTags(c);
+  runNumber(api, 3);
   const third = await runPublish(ci.git, api, publishSettings());
   assert.deepEqual([third.published, third.progress, third.backlog, third.continue, third.exitCode], [[], false, 0, false, 0]);
   assert.deepEqual(remoteTags(c), before);
-  // Every preview is the global highest at its time, tied to its own PR head.
-  const previews = before.filter(name => name.includes('-preview.'));
-  assert.equal(previews.length, 7);
-  for (const [index, head] of heads.entries()) assert.equal(findPublished(ci.git, { source: head, channel: 'preview', remote: 'origin' }).length, 1, `PR ${index + 1}`);
+  // Each remote preview matches its local tag object and targets exactly one expected PR head.
+  const previews = publishedTagNames(ci.git).filter(name => name.includes('-preview.')).sort();
+  assert.deepEqual(previews, before.filter(name => name.includes('-preview.')).sort());
+  const sources = previews.map(tag => readTagProvenance(ci.git, tag).source).sort();
+  assert.deepEqual(sources, [...heads].sort());
 });
 
 test('previews: ready draft/retarget/reopen are caught by a fresh inventory; drafts, forks, other authors and stale heads publish nothing', async t => {
@@ -1773,20 +1782,55 @@ const runNumber = (api, number, attempt = 1) => { api.run = { id: RUN, run_attem
 const planSettings = (attempt = 1) => ({ ...settings, runId: RUN, attempt });
 const previewTags = c => releaseTags(c).filter(name => name.includes('-preview.'));
 
-test('F2 windows rotate with the run counter, tile the list, are stable per run and attempt, and recompute from a fresh inventory', async t => {
-  const { c, heads, pulls, ci } = previewFixture(t, 8);
+test('F2 windows rotate: policy', async () => {
+  const pulls = Array.from({ length: 8 }, (_, index) => pr(index + 1, String(index + 1).repeat(40)));
   const api = fakeApi({ pulls });
+  const headsByRef = new Map(pulls.map(pull => [`refs/pull/${pull.number}/head`, pull.head.sha]));
+  let fetched;
+  const git = args => {
+    if (fetched === undefined && args.length === 5 && args.slice(0, 4).join(' ') === 'fetch --no-tags --no-recurse-submodules origin' && headsByRef.has(args[4])) {
+      fetched = headsByRef.get(args[4]);
+      return '';
+    }
+    if (fetched !== undefined && args.length === 3 && args.join(' ') === 'rev-parse --verify FETCH_HEAD^{commit}') {
+      const sha = fetched;
+      fetched = undefined;
+      return sha;
+    }
+    throw new Error(`Unexpected Git command: ${args.join(' ')}`);
+  };
+  const rows = [
+    [1, 0, [1, 2, 3, 4, 5]],
+    [2, 5, [6, 7, 8, 1, 2]],
+    [3, 2, [3, 4, 5, 6, 7]],
+    [4, 7, [8, 1, 2, 3, 4]],
+    [5, 4, [5, 6, 7, 8, 1]],
+  ];
   const windows = [];
-  for (let number = 1; number <= 5; number += 1) {
-    runNumber(api, number);
-    const plan = await runPlan(ci.git, api, planSettings());
-    windows.push(plan.previews.map(item => item.number));
-    assert.equal(plan.previewRemaining, 3);
-    assert.deepEqual(plan.previewWindow, { runNumber: number, start: ((number - 1) * 5) % 8, size: 8 });
+  for (const [number, start, order] of rows) {
+    const work = await previewWork(git, api, { ...settings, tags: [], runNumber: number });
+    const actual = work.candidates.map(item => item.number);
+    assert.deepEqual(actual, order, `candidate order for run ${number}`);
+    assert.deepEqual(work.candidates.map(item => item.source), order.map(prNumber => pulls[prNumber - 1].head.sha));
+    assert.equal(work.remaining, 3);
+    assert.deepEqual(work.ignored, []);
+    assert.deepEqual(work.window, { runNumber: number, start, size: 8 });
+    windows.push(actual);
   }
-  assert.deepEqual(windows, [[1, 2, 3, 4, 5], [6, 7, 8, 1, 2], [3, 4, 5, 6, 7], [8, 1, 2, 3, 4], [5, 6, 7, 8, 1]]);
   // Fairness: any ceil(8/5)=2 consecutive runs include every pull request.
   for (let index = 0; index + 1 < windows.length; index += 1) assert.deepEqual([...new Set([...windows[index], ...windows[index + 1]])].sort(), [1, 2, 3, 4, 5, 6, 7, 8]);
+});
+
+test('F2 windows rotate: integration', async t => {
+  const { c, heads, pulls, ci } = previewFixture(t, 8);
+  const api = fakeApi({ pulls });
+  for (const [number, start, order] of [[2, 5, [6, 7, 8, 1, 2]], [3, 2, [3, 4, 5, 6, 7]]]) {
+    runNumber(api, number);
+    const plan = await runPlan(ci.git, api, planSettings());
+    assert.deepEqual(plan.previews, order.map(prNumber => ({ number: prNumber, source: heads[prNumber - 1] })));
+    assert.equal(plan.previewRemaining, 3);
+    assert.deepEqual(plan.previewWindow, { runNumber: number, start, size: 8 });
+  }
 
   // A re-run of the same run (attempt 2) keeps its window; so does repeating the plan; getRun is the only source of the counter.
   runNumber(api, 3, 2);
@@ -1857,24 +1901,6 @@ test('F2 five failed previews no longer starve a later ready PR; failed or missi
   const third = await runPublish(ci.git, api, publishSettings());
   assert.deepEqual(third.published.map(item => `${item.number}:${item.tag}`), ['5:v0.3.3-preview.2']);
   assert.equal(third.continue, false); // no backlog left that could be validated: 1, 2, 4 failed
-});
-
-test('F2 more previews than a batch with every validation green: continuation while progress and backlog, then done', async t => {
-  const { c, heads, pulls, ci } = previewFixture(t, 7);
-  const api = fakeApi({ pulls, jobs: green(heads) });
-  runNumber(api, 1);
-  const first = await runPublish(ci.git, api, publishSettings());
-  assert.deepEqual(first.published.map(item => item.number), [1, 2, 3, 4, 5]);
-  assert.deepEqual([first.backlog, first.continue], [2, true]);
-  runNumber(api, 2); // the continuation is a new run: 6 and 7 remain, start (1*5) mod 2 = 1
-  assert.deepEqual((await runPlan(ci.git, api, planSettings())).previews.map(item => item.number), [7, 6]);
-  const second = await runPublish(ci.git, api, publishSettings());
-  assert.deepEqual(second.published.map(item => item.number), [7, 6]);
-  assert.deepEqual([second.backlog, second.continue], [0, false]);
-  runNumber(api, 3);
-  const third = await runPublish(ci.git, api, publishSettings());
-  assert.deepEqual([third.published, third.progress, third.continue], [[], false, false]);
-  assert.equal(previewTags(c).length, 7);
 });
 
 test('F2 the run counter must come from GitHub for exactly this run: identity, attempt and number are validated and fail closed before any Git work', async t => {

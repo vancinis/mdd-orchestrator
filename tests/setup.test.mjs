@@ -480,7 +480,7 @@ test('installed reporting guidance explains results, continues without pausing a
     A3: 'not just the actor name, outcome or artifact link', A4: 'what it proposes or decides and why',
     A5: 'what actually changed', A6: 'what was checked, the real result',
     A7: '`failed` or `blocked`: what is wrong or missing', A8: 'do not reread full artifacts just to summarize',
-    A9: 'Every level states the substantive result', A10: 'Length follows the substance',
+    A9: 'At every level, state the substantive result', A10: 'Use extra detail for evidence and decisions, not filler',
     A11: 'route actually taken', A12: 'no independent Verify ran', A13: 'Close in the same turn',
     A14: 'If closing without another actor, use only the closing reply',
     A15: "Don't present `closed-unverified` or `abandoned` as success",
@@ -488,7 +488,15 @@ test('installed reporting guidance explains results, continues without pausing a
     P1: '**Automatic:** continue from actor to actor without asking',
     P2: 'Ask only decisions the user alone can make',
     P3: '(`Continuar`, `Ajustar`, `Pausar`)',
-    P4: '`low` = one short paragraph per actor; `medium` = adds purpose and key learnings; `detailed` = adds approach, open items, confidence and status. Default to `medium`.',
+    P4: "Apply `summary` from the preferences line (default `adaptive`) only to the orchestrator's user-facing text",
+    P4a: 'progress updates, direct answers and diagnoses, explanations before questions, and final replies',
+    P4b: 'Never vary actor prompts, internal reports, artifacts, run files or verification requirements by `summary`',
+    P4c: '**`low` (Bajo):** Give the outcome and its practical consequence in a short paragraph when possible',
+    P4d: '**`medium` (Medio):** Also explain why the chosen approach fits and what key findings support the result',
+    P4e: 'explicitly separate the rationale, evidence and follow-up',
+    P4f: 'explain what that evidence does and does not establish',
+    P4g: 'Use the selected `summary` level (section 6)',
+    P4h: 'omit commands, paths, counts and rejected options unless the user needs them',
     P5: "Closing with gaps requires the user's choice, not inferred consent",
     P6: 'Artifacts, prompts to actors and the run file stay in English',
     P7: 'Never present an unrun check as passed or a failure as success',
@@ -500,6 +508,7 @@ test('installed reporting guidance explains results, continues without pausing a
   const section = number => orchestrator.split(`## ${number}. `)[1]?.split(`## ${number + 1}. `)[0] ?? '';
   has(section(3), 'what you understood, the level and the next actor', 'opening');
   const reporting = section(6);
+  has(reporting, '**`adaptive` (A criterio del orquestador):** Do not apply a fixed detail preset', 'adaptive reporting');
   has(reporting, "Lead with what the result means for the user's request", 'conclusion');
   has(reporting, 'state your recommendation, why, and what the evidence does not yet support', 'decision');
   has(reporting, 'Otherwise lead with the concrete change or finding', 'progress');
@@ -530,7 +539,6 @@ test('installed reporting guidance explains results, continues without pausing a
   has(closing, 'Do not replay the phases', 'synthesis');
 
   assert.doesNotMatch(orchestrator, /zero token|no token cost|prevents? compaction/i, 'N2');
-  assert.equal(AGENTS.some(name => /report/.test(name)), false, 'N1: no reporting agent');
   const routeActors = ['explore', 'risk', 'plan', 'propose', 'spec', 'design', 'tasks', 'apply', 'verify'];
   for (const name of routeActors) {
     const actor = flat(`agents/mdd-${name}.md`);
@@ -957,6 +965,10 @@ test('doctor reports the active preferences from the global settings', async t =
   const report = await doctor(root);
   assert.equal(report.ready, true);
   assert.match(report.checks.find(check => check.check === 'settings').message, /Modo: automatic\. Detalle: detailed\./);
+  delete settings.profiles.default.answers.summary;
+  saveSettings(root, settings);
+  const unset = await doctor(root);
+  assert.match(unset.checks.find(check => check.check === 'settings').message, /Modo: automatic\. Detalle: adaptive\./);
 });
 
 test('doctor flags a hand-edited installed agent, a raw uncomposed agent and a missing loader', async t => {

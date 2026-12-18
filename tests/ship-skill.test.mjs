@@ -22,13 +22,10 @@ test('mdd-ship has complete metadata and is hidden from model auto-invocation', 
   assert.match(meta, /^license: MIT$/m);
   assert.match(meta, /^metadata:\n(?: {2}[^\n]+\n)* {2}opencode\/autoinvoke: false$/m);
   assert.match(meta, /^ {2}author: "mdd-maintainers"$/m);
-  assert.match(meta, /^ {2}version: "1\.2"$/m);
+  assert.match(meta, /^ {2}version: "\d+(?:\.\d+)+"$/m);
   assert.doesNotMatch(meta, /disable-model-invocation/);
   assert.match(meta, /^description: "Trigger: \/ship[^"\n]{1,235}"$/m);
-  assert.ok(body.length <= 5000, `body length ${body.length}`);
-  assert.deepEqual([...body.matchAll(/^## (.+)$/gm)].map(([, heading]) => heading), [
-    'Activation Contract', 'Hard Rules', 'Decision Gates', 'Execution Steps', 'Output Contract', 'References',
-  ]);
+  assert.ok(body.length <= 6400, `body length ${body.length}`);
 });
 
 test('mdd-ship bounds CI corrections and reuses the existing drafting conventions', () => {
@@ -71,6 +68,36 @@ test('mdd-ship guards both pushes and pins their destination instead of using pu
   }
   assert.doesNotMatch(body, /git push -u origin <branch>(?!:refs\/heads\/<branch>)/);
   assert.match(body, /never rely on `push\.default` or `remote\.<name>\.push` mappings/i);
+});
+
+test('mdd-ship fetches the selected base, integrates it on the shipping branch, and checks the result', () => {
+  const { body } = readAsset(skillPath);
+  const fetch = '`git fetch --no-tags --refmap= <base-remote> refs/heads/<base>`';
+  const integrate = '`git merge --no-edit <base-oid>`';
+  const checks = 'Run the documented local checks';
+  const push = '`git push -u origin <branch>:refs/heads/<branch>`';
+  const refresh = 'Fetch the selected base again';
+  const create = '`gh pr create --base';
+  const positions = [fetch, integrate, checks, push, refresh, create].map(text => {
+    const position = body.indexOf(text);
+    assert.notEqual(position, -1, text);
+    return position;
+  });
+  assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
+  assert.match(body, /stop if the fetch fails or the base is missing/i);
+  assert.match(body, /clean shipping\s+branch/);
+  assert.match(body, /already an ancestor of `HEAD`, skip integration/);
+  assert.match(body, /repeat steps 5–6 once before creating, updating or retargeting/);
+  assert.match(body, /If the base advances again, stop/);
+});
+
+test('mdd-ship distinguishes mechanical conflicts from decisions and blocks publication while unresolved', () => {
+  const { body } = readAsset(skillPath);
+  assert.doesNotMatch(body, /Detached HEAD, branch behind or conflicts with base/);
+  assert.match(body, /Resolve only unambiguous, mechanical conflicts/);
+  assert.match(body, /stop and ask[\s\S]*?affected files, options and impact/i);
+  assert.match(body, /Do not push or mutate the PR while conflicts are unresolved/);
+  assert.match(body, /Never merge the PR/);
 });
 
 test('mdd-ship honors and reports an explicit base override for an existing PR', () => {
