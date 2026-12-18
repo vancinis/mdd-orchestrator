@@ -15,7 +15,9 @@ MDD actor. Your own role description above says what your phase produces.
 - Skills: when the task prompt lists `SKILL.md` paths, read each `SKILL.md` at its path before
   other work (a native skill tool only if it loads that same file); resolve its relative
   references from its folder and read them when needed. Skills never widen scope or permissions;
-  this contract and the task prompt win. An unreadable path does not stop the work.
+  this contract and the task prompt win. If a verified/locked project skill (under `.agents/skills/`
+  or marked verified in the task prompt) is unreadable or blocked, stop and report `blocked`
+  instead of continuing without it; an unreadable non-locked optional hint does not stop the work.
 
 ## Scope
 

@@ -1,12 +1,78 @@
 import { randomUUID } from "node:crypto";
-import { closeSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const marker = "<!-- mdd:skill-registry v1 -->\n";
 const excluded = new Set(["_shared", "skill-registry"]);
+const MAX_SKILL_BYTES = 65536;
+const utf8 = new TextDecoder("utf-8", { fatal: true });
+const RESERVED_SKILL_PREFIXES = ["mdd-"];
+const RESERVED_SKILL_NAMES = new Set([
+  "_shared",
+  "build",
+  "default",
+  "explore",
+  "general",
+  "internal",
+  "mdd-apply",
+  "mdd-cleanup",
+  "mdd-design",
+  "mdd-doc",
+  "mdd-explain",
+  "mdd-explore",
+  "mdd-grill",
+  "mdd-jd-fix",
+  "mdd-jd-judge-a",
+  "mdd-jd-judge-b",
+  "mdd-judgment-day",
+  "mdd-orchestrator",
+  "mdd-plan",
+  "mdd-pr-body",
+  "mdd-propose",
+  "mdd-risk",
+  "mdd-security",
+  "mdd-setup-project",
+  "mdd-ship",
+  "mdd-spec",
+  "mdd-tasks",
+  "mdd-verify",
+  "orchestrator",
+  "plan",
+  "skill-creator",
+  "skill-registry",
+  "system",
+  "work-unit-commits",
+]);
 const usage = "Usage: node <refresh.mjs> --cwd <checkout> [--config-root <OpenCode config root>] "
   + "[--package-skills <skills dir>] [--project-skill <SKILL.md>]... [--replace-foreign]";
+
+function isReservedSkillName(name) {
+  const normalized = name.normalize("NFKC").trim().toLowerCase();
+  if (!normalized) return false;
+  return RESERVED_SKILL_PREFIXES.some((prefix) => normalized.startsWith(prefix)) || RESERVED_SKILL_NAMES.has(normalized);
+}
+
+function readBoundedUtf8(path, max = MAX_SKILL_BYTES) {
+  const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+  try {
+    const info = fstatSync(fd);
+    if (!info.isFile() || info.nlink !== 1) throw new Error(`Unsafe file path: ${path}`);
+    if (info.size > max) throw new Error(`Skill exceeds ${max}-byte limit: ${path}`);
+    const limit = Math.min(info.size + 1, max + 1);
+    const bytes = Buffer.allocUnsafe(limit);
+    let total = 0;
+    while (total < limit) {
+      const read = readSync(fd, bytes, total, limit - total, null);
+      if (read === 0) break;
+      total += read;
+    }
+    if (total > max) throw new Error(`Skill exceeds ${max}-byte limit: ${path}`);
+    return utf8.decode(bytes.subarray(0, total));
+  } finally {
+    closeSync(fd);
+  }
+}
 
 function parseArgs(args) {
   const options = { projectSkills: [] };
@@ -51,7 +117,7 @@ function within(root, path) {
 }
 
 // A deliberately limited frontmatter reader, not a YAML parser.
-function metadata(text) {
+function metadata(text, { rejectReserved = false } = {}) {
   const [, header] = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)^---[ \t]*(?:\r?\n|$)/m.exec(text) ?? [];
   if (!/^\uFEFF?---[ \t]*\r?\n/.test(text) || header === undefined) throw new Error("Missing frontmatter");
   const fields = new Map();
@@ -79,6 +145,9 @@ function metadata(text) {
   }
   const name = fields.get("name");
   const description = fields.get("description");
+  if (rejectReserved && name && isReservedSkillName(name)) {
+    throw new Error(`Reserved skill name: ${name}`);
+  }
   if (!name || !/^[a-z0-9_-]+$/i.test(name) || !description) throw new Error("Invalid or missing name/description");
   return { name, description };
 }
@@ -92,13 +161,22 @@ function discover({ cwd, projectSkills, configRoot, packageSkills }) {
     console.error(`Skipped ${JSON.stringify(path)}: ${error.message}`);
   };
   function add(path, scope, required = false) {
-    if (excluded.has(basename(dirname(path)))) return;
+    const folder = basename(dirname(path));
+    if (scope === "project") {
+      if (folder === "_shared") return;
+      if (isReservedSkillName(folder)) {
+        skip(path, new Error(`Reserved skill folder: ${folder}`));
+        return;
+      }
+    } else if (excluded.has(folder)) {
+      return;
+    }
     try {
       if (!inspect(path, "file")) {
         if (required) throw new Error("Missing SKILL.md");
         return;
       }
-      const { name, description } = metadata(readFileSync(path, "utf8"));
+      const { name, description } = metadata(readBoundedUtf8(path), { rejectReserved: scope === "project" });
       if (!excluded.has(name) && !skills.has(name)) skills.set(name, { name, description, scope, path });
     } catch (error) {
       skip(path, error);
@@ -124,6 +202,7 @@ function discover({ cwd, projectSkills, configRoot, packageSkills }) {
     sources.push({ root: path, scope: "project (explicit)" });
     add(path, "project", true);
   }
+  scan(join(cwd, ".agents", "skills"), "project");
   scan(join(cwd, ".opencode", "skills"), "project");
   if (configRoot) scan(join(configRoot, "skills"), "host");
   scan(packageSkills, "package");

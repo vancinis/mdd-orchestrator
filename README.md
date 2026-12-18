@@ -51,6 +51,7 @@ caché y recuperación: [docs/installation.md](docs/installation.md#elegir-y-cam
 | "Quiero un módulo de facturación; preguntame todo antes" | Sesión de preguntas por rondas (`mdd-grill`) y después la ejecución. |
 | "Seguí con lo de facturación" | Busca la ejecución en `.mdd/runs/`, te dice dónde quedó y continúa. |
 | `/ship` | Publica solo el cambio actual: prepara la rama y los commits, hace push, abre o actualiza el PR y atiende los fallos de checks causados por el cambio. No abre una ejecución ni hace merge. |
+| `/setup-project` | Prepara, audita o refresca `AGENTS.md`, `.agents/skills/` y recomendaciones de sensores determinísticos del proyecto actual (Tier 0 local sin conexión por defecto, sellado con `.agents/skills.lock.json`). No hace commit ni push. |
 | "Versioná las ejecuciones" | Cambia `.mdd/.gitignore` a la plantilla compartida para que las ejecuciones viajen con git. No hace commit. |
 | "Hagamos una revisión de seguridad" | Lanza `mdd-security` (solo lectura) sobre el cambio. |
 | "Run judgment-day on `<base>`..`<target>`" | Dos jueces ciegos revisan los commits; correcciones solo con tu permiso. |
@@ -161,11 +162,10 @@ Skills: `mdd-grill` (sesión de preguntas), `mdd-pr-body` (cuerpo y título del 
 y mensajes de commit con Conventional Branch y Conventional Commits), `mdd-judgment-day`
 (protocolo de los jueces), `mdd-doc` (artefactos fáciles de leer), `mdd-explain` (explicación visual en HTML, solo si la pedís;
 si la asociás a una ejecución, queda en `.mdd/runs/<id>/artifacts/<tema>/index.html`),
-`mdd-cleanup` (limpieza acotada) y `mdd-ship` (publicación del cambio).
+`mdd-cleanup` (limpieza acotada), `mdd-setup-project` (contexto y skills verificables del proyecto) y `mdd-ship` (publicación del cambio).
 
-En OpenCode, el comando `/ship` (`commands/ship.md`) es la entrada que solo carga `mdd-ship`;
-la skill contiene el procedimiento, está oculta para el modelo y se usa solo si la pedís.
-`/ship` autoriza publicar ese cambio; pedir un borrador con `mdd-pr-body` no.
+En OpenCode, el comando `/ship` (`commands/ship.md`) es la entrada que solo carga `mdd-ship`, y `/setup-project` (`commands/setup-project.md`) carga `mdd-setup-project`; las skills contienen el procedimiento, están ocultas para el modelo y se usan solo si las pedís.
+`/ship` autoriza publicar ese cambio; pedir un borrador con `mdd-pr-body` no. `/setup-project` prioriza síntesis local offline (Tier 0), verifica con `src/skill-scanner.ts` y sella `.agents/skills/` bajo `.agents/skills.lock.json` sin instalar skills externos automáticamente.
 
 Además, el orquestador resuelve una sola vez por ejecución las skills relevantes. Si no indicás
 una ruta, prioriza las del proyecto (incluido `AGENTS.md`), luego las del host y por último las
@@ -206,6 +206,7 @@ Referencia completa: [docs/installation.md](docs/installation.md#configuración)
 | Comando | Qué hace |
 |---|---|
 | `mdd-ai` / `mdd-ai setup` / `mdd-ai update` | Asistente de versiones (**Conservar** repara la activa) |
+| `mdd-ai setup-project [--audit \| --refresh \| --dry-run]` | Prepara, audita o reconcilia `AGENTS.md`, `.agents/skills/` y `.agents/skills.lock.json` |
 | `mdd-ai versions` | Versión activa, canales y versiones disponibles (solo lectura) |
 | `mdd-ai use stable \| preview \| dev \| <versión> [--checkout <ruta>] [--yes]` | Cambia de versión con respaldo previo |
 | `mdd-ai link` | Agrega `mdd-ai` al PATH de tu usuario |
@@ -221,8 +222,9 @@ Referencia completa: [docs/installation.md](docs/installation.md#configuración)
 │   ├── contracts/        guías que se insertan en los agentes
 │   ├── agents/           los 14 agentes
 │   ├── commands/
-│   │   └── ship.md       /ship
-│   └── skills/           mdd-grill, mdd-pr-body, mdd-judgment-day, mdd-doc, mdd-explain, mdd-cleanup, mdd-ship
+│   │   ├── ship.md         /ship
+│   │   └── setup-project.md /setup-project
+│   └── skills/             mdd-grill, mdd-pr-body, mdd-judgment-day, mdd-doc, mdd-explain, mdd-cleanup, mdd-ship, mdd-setup-project
 ├── src/                  plugin, instalador y CLI (TypeScript)
 ├── tests/                pruebas con node:test sobre dist/
 ├── scripts/setup.mjs     prepara el checkout y abre el asistente

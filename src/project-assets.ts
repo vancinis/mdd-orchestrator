@@ -25,6 +25,9 @@ export const MDD_ASSETS = Object.freeze([
   'assets/opencode/skills/mdd-explain/SKILL.md', 'assets/opencode/skills/mdd-explain/assets/template.html',
   'assets/opencode/skills/mdd-explain/references/authoring.md',
   'assets/opencode/skills/mdd-ship/SKILL.md', 'assets/opencode/commands/ship.md',
+  'assets/opencode/skills/mdd-setup-project/SKILL.md',
+  'assets/opencode/skills/mdd-setup-project/references/templates-and-sensors.md',
+  'assets/opencode/commands/setup-project.md',
 ]);
 
 // These skill IDs can already belong to the user. Keep even identical copies out of host ownership.
@@ -36,6 +39,43 @@ export const MDD_PACKAGED_ASSETS = Object.freeze([
   'assets/opencode/skills/skill-registry/SKILL.md', 'assets/opencode/skills/skill-registry/NOTICE',
   'assets/opencode/skills/skill-registry/assets/refresh.mjs',
 ]);
+
+export const RESERVED_SKILL_PREFIXES = Object.freeze(['mdd-'] as const);
+
+const SKILL_DIR_PATTERN = /^assets\/opencode\/skills\/([^/]+)\/SKILL\.md$/;
+const PACKAGED_SKILL_IDS = [...new Set([...MDD_ASSETS, ...MDD_PACKAGED_ASSETS]
+  .map(asset => SKILL_DIR_PATTERN.exec(asset)?.[1])
+  .filter((id): id is string => id !== undefined))];
+
+const EXTRA_RESERVED_SKILL_NAMES = [
+  'mdd-setup-project',
+  '_shared',
+  'explore',
+  'general',
+  'build',
+  'plan',
+  'system',
+  'default',
+  'internal',
+] as const;
+
+export const RESERVED_SKILL_NAMES: readonly string[] = Object.freeze(
+  [...new Set([
+    ...PACKAGED_SKILL_IDS,
+    ...MODEL_ROLES,
+    ...MODEL_ROLES.map(agentFor),
+    ...EXTRA_RESERVED_SKILL_NAMES,
+  ].map(name => name.normalize('NFKC').toLowerCase()))].sort(),
+);
+
+const RESERVED_SKILL_NAME_SET = new Set<string>(RESERVED_SKILL_NAMES);
+
+/** True when `name` collides with a reserved MDD/built-in skill or agent namespace (NFKC + case-insensitive). */
+export function isReservedSkillName(name: string): boolean {
+  const normalized = name.normalize('NFKC').trim().toLowerCase();
+  if (!normalized) return false;
+  return RESERVED_SKILL_PREFIXES.some(prefix => normalized.startsWith(prefix)) || RESERVED_SKILL_NAME_SET.has(normalized);
+}
 
 type Asset = { path: string; content: string; digest: string };
 const digestOf = (text: string) => createHash('sha256').update(text).digest('hex');

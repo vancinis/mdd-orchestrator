@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -40,8 +40,55 @@ test('help lists every command and the exit codes', t => {
   const result = run('--help');
   assert.equal(result.status, 0);
   assert.equal(result.stderr, '');
-  for (const command of ['setup', 'update', 'link', 'doctor', 'config', 'profile list']) assert.match(result.stdout, new RegExp(`mdd-ai ${command}`));
+  for (const command of ['setup', 'setup-project', 'update', 'link', 'doctor', 'config', 'profile list']) assert.match(result.stdout, new RegExp(`mdd-ai ${command}`));
   assert.match(result.stdout, /Códigos de salida: 0/);
+});
+
+test('setup-project CLI routes help, rejects invalid flags, and emits JSON audit/onboarding output', t => {
+  const { workspace, run } = isolated(t);
+  const help = run('setup-project', '--help');
+  assert.equal(help.status, 0);
+  assert.match(help.stdout, /mdd-ai setup-project/);
+  assert.match(help.stdout, /--audit/);
+
+  for (const bad of [
+    ['setup-project', '--unknown-flag'],
+    ['setup-project', '--greenfield', '--brownfield'],
+    ['setup-project', '--audit', '--refresh'],
+  ]) {
+    const res = run(...bad);
+    assert.equal(res.status, 2, bad.join(' '));
+    assert.match(res.stderr, /^Error de MDD:/);
+  }
+
+  // Non-Git workspace exits 2 on --audit --json.
+  const nonGit = run('setup-project', '--audit', '--json');
+  assert.equal(nonGit.status, 2);
+  assert.equal(JSON.parse(nonGit.stdout).exitCode, 2);
+
+  // Initialized Git workspace succeeds with JSON report and passes subsequent --audit --json.
+  const gitEnv = {
+    ...process.env,
+    GIT_AUTHOR_NAME: 'MDD Test',
+    GIT_AUTHOR_EMAIL: 'mdd@example.test',
+    GIT_COMMITTER_NAME: 'MDD Test',
+    GIT_COMMITTER_EMAIL: 'mdd@example.test',
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_CONFIG_GLOBAL: join(tmpdir(), 'mdd-empty.gitconfig'),
+    GIT_TERMINAL_PROMPT: '0',
+  };
+  execFileSync('git', ['-c', 'init.defaultBranch=main', 'init'], { cwd: workspace, env: gitEnv, stdio: 'ignore', windowsHide: true });
+  writeFileSync(join(workspace, 'package.json'), '{"name":"cli-greenfield","private":true,"scripts":{"test":"node --test"}}\n');
+  execFileSync('git', ['add', '-A'], { cwd: workspace, env: gitEnv, stdio: 'ignore', windowsHide: true });
+  execFileSync('git', ['-c', 'commit.gpgsign=false', 'commit', '--quiet', '-m', 'init'], { cwd: workspace, env: gitEnv, stdio: 'ignore', windowsHide: true });
+
+  const init = run('setup-project', '--greenfield', '--json');
+  assert.equal(init.status, 0, init.stderr + init.stdout);
+  assert.equal(JSON.parse(init.stdout).action, 'write');
+
+  const cleanAudit = run('setup-project', '--audit', '--json');
+  assert.equal(cleanAudit.status, 0, cleanAudit.stdout);
+  assert.equal(JSON.parse(cleanAudit.stdout).audit.provenanceStatus, 'verified');
 });
 
 test('profile create, use and list change only the global settings file', t => {

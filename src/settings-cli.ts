@@ -5,6 +5,7 @@ import { runTerminalSetup } from './setup-ui.js';
 import { loadGlobalSettings, saveGlobalSettings } from './global-settings.js';
 import { installationPaths } from './installation-paths.js';
 import { COMMAND, commandPlan, registerPath, writeLaunchers } from './command-link.js';
+import { runSetupProjectCli } from './setup-project.js';
 
 /** Runs one CLI command. Returns false when the arguments name no known command. */
 export async function settingsCommand(args: string[], root: string, write: (text: string) => void): Promise<boolean> {
@@ -12,6 +13,11 @@ export async function settingsCommand(args: string[], root: string, write: (text
   if (command === 'setup' || (args.length === 0 && process.stdin.isTTY)) {
     if (args.length > 1) throw new ValidationError('Uso: mdd-ai setup. La instalación es global, en el directorio de configuración de OpenCode.');
     await runTerminalSetup(root);
+    return true;
+  }
+  if (command === 'setup-project') {
+    const code = await runSetupProjectCli(args.slice(1), root, write);
+    if (code !== 0) process.exitCode = code;
     return true;
   }
   if (command === 'update') {

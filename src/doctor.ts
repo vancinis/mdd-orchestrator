@@ -55,6 +55,22 @@ export async function doctor(cwd: string, integrationDeps: IntegrationDeps = {})
   } catch (error) {
     checks.push({ check: 'settings', status: 'action', message: `La configuración en ${paths.settingsPath} no es válida: ${error instanceof Error ? error.message : 'error desconocido'}. Corregila con mdd-ai config o editando el archivo, y reiniciá OpenCode.` });
   }
+  // Workspace project-skill lockfile status is informational and offline: never affects global readiness.
+  try {
+    const { verifyProjectSkills } = await import('./skill-provenance.js');
+    const verification = verifyProjectSkills(resolve(cwd));
+    if (verification.status === 'no-project-skills') {
+      checks.push({ check: 'project-skills', status: 'info', message: 'Skills de proyecto: none (sin .agents/skills.lock.json en este workspace).' });
+    } else if (verification.status === 'verified' && verification.agentsCheck?.status === 'drifted') {
+      checks.push({ check: 'project-skills', status: 'info', message: `Skills de proyecto: drift (${verification.skills.length} skill(s) verificadas; AGENTS.md cambió, ejecutá mdd-ai setup-project --audit).` });
+    } else if (verification.status === 'verified') {
+      checks.push({ check: 'project-skills', status: 'info', message: `Skills de proyecto: verified (${verification.skills.length} skill(s) verificadas contra .agents/skills.lock.json).` });
+    } else {
+      checks.push({ check: 'project-skills', status: 'info', message: `Skills de proyecto: tampered/blocked (${verification.status}; ejecutá mdd-ai setup-project --audit).` });
+    }
+  } catch {
+    checks.push({ check: 'project-skills', status: 'info', message: 'Skills de proyecto: no se pudo evaluar. La preparación global de MDD no depende del workspace.' });
+  }
   // Optional integrations are informational and offline: files and PATH only, never core readiness.
   // The engine is loaded lazily so a broken optional module cannot affect the core checks.
   try {

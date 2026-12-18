@@ -62,7 +62,7 @@ export type SourcePaths = ReturnType<typeof sourcePaths>;
 
 const sha256 = (data: Buffer | string): string => createHash('sha256').update(data).digest('hex');
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const COMMIT_ID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+export const COMMIT_ID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 
 function ensureDir(paths: SourcePaths, directory: string): void {
   const base = paths.ownedRoot;
@@ -98,10 +98,10 @@ export function ensureLayout(paths: SourcePaths): void {
 
 // ---------------------------------------------------------------- process execution
 
-const REMOVED_ENV = [
+export const REMOVED_ENV = Object.freeze([
   'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES',
   'GIT_COMMON_DIR', 'GIT_NAMESPACE', 'GIT_CONFIG_PARAMETERS', 'GIT_CONFIG_COUNT',
-];
+] as const);
 
 function gitEnv(): NodeJS.ProcessEnv {
   const env = { ...process.env };

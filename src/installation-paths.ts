@@ -33,5 +33,7 @@ export function installationPaths({ home = homedir(), env = process.env }: Insta
     managerCurrentPath: join(managerRoot, 'current.json'),
     versionsRoot: join(ownedRoot, 'versions'),
     backupsRoot: join(ownedRoot, 'backups'),
+    skillAllowlistPath: join(ownedRoot, 'skill-allowlist.json'),
+    quarantineRoot: join(ownedRoot, 'quarantine'),
   });
 }

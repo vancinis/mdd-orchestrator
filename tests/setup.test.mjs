@@ -897,10 +897,11 @@ test('doctor is ready after install, runs only the retained checks and changes n
   const before = snapshot(root); const report = await doctor(root);
   assert.equal(report.ready, true, JSON.stringify(report, null, 2));
   assert.deepEqual(report.checks.map(check => check.check),
-    // Deliberately extended: one offline, informational optional-integrations check is appended last.
-    ['workspace', 'node', 'installed-package', 'build', 'dependencies', 'agents-and-skills', 'loader', 'package-freshness', 'settings', 'integrations']);
+    // Deliberately extended: offline, informational project-skills and optional-integrations checks stay last.
+    ['workspace', 'node', 'installed-package', 'build', 'dependencies', 'agents-and-skills', 'loader', 'package-freshness', 'settings', 'project-skills', 'integrations']);
   assert.ok(report.checks.every(check => check.status !== 'action'));
   assert.equal(report.checks.find(check => check.check === 'dependencies').status, 'ok');
+  assert.equal(report.checks.find(check => check.check === 'project-skills').status, 'info');
   assert.equal(report.checks.find(check => check.check === 'integrations').status, 'info');
   assert.equal(report.checks.find(check => check.check === 'package-freshness').status, 'ok');
   assert.match(report.checks.find(check => check.check === 'settings').message, /Perfil activo .default./);
