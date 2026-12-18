@@ -4,6 +4,18 @@ Las versiones de MDD se publican como etiquetas Git `v<versión>`. Las entradas 
 `npm run release -- <versión>` a partir de Conventional Commits; no las edites a mano dentro de un
 commit de release. Más información en [docs/installation.md](docs/installation.md#versiones-y-releases-mantenimiento).
 
+## [0.13.0] - 2026-12-18
+
+Estable · cambios desde `v0.12.0` (intervalo `v0.12.0..5f74f92`, 10 commits).
+
+### Funcionalidades
+- **config:** let the orchestrator adapt report detail (`b5f43f4`)
+
+### Correcciones
+- **ship:** sync the remote base before publishing PRs (`ba8b48c`)
+- **orchestrator:** apply report detail to user-facing replies (`a0fc478`)
+- **config:** default unset report detail to adaptive (`5f89121`)
+
 ## [0.12.0] - 2026-12-18
 
 Estable · cambios desde `v0.11.4` (intervalo `v0.11.4..4cc5ae7`, 1 commits).
