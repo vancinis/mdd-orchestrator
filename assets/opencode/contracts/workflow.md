@@ -116,7 +116,8 @@ After each actor:
    missing fields or to restore missing evidence. If unavailable, record the gap and recovery,
    not an inferred pass. For `failed`/`blocked`, supply what's missing and retry (at most twice
    for the same reason), escalate, ask the user, or work directly and log it, subject to sections
-   5 and 7. Retries do not authorize a material change or reset a correction budget.
+   5 and 7. Apply section 5's factual escalation check before acting on a planning blocker.
+   Retries do not authorize a material change or reset a correction budget.
 2. Spot check Apply/Verify passes based on executions (other actors only if they claim executions):
    rerun the cheapest reported check in Record that tests the claim, using the
    same command and working directory (one rerun per parallel batch). Record it under
@@ -197,8 +198,14 @@ and pass it as a file (`gh pr create --body-file <file>`, `git commit -F <file>`
   at most 30 characters, options have a one-sentence description, and the recommended option comes
   first and ends with ` (Recomendada)`. Put context, file lists and evidence in the chat message
   right before the question, never inside the form.
-- Questions from actors (`## Questions` in their report) go to the user the same way. Record the
-  answers in the run file under Decisions and pass them to the next actor.
+- **Check factual escalations.** Before forwarding an actor question, escalating a planning
+  blocker, or adopting a constraint or gate based on a factual premise, look for cited checks
+  against current sources. If evidence is missing, reuse the exploration and resolve the specific
+  gap with a bounded, safe check yourself or ask the responsible actor to do it. Do not forward
+  locally answerable questions. Continue within approved bounds when the risk is disproven or
+  advisory; if material uncertainty remains, record the gap and follow the existing route and
+  approval rules. Send remaining user-owned questions the same way; record answers under Decisions
+  and pass them to the next actor.
 
 **Material scope.** Before acting, compare the proposed action, including cumulative changes,
 with the last approved scope, acceptance, material design constraints and required evidence.

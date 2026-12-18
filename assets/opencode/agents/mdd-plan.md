@@ -30,10 +30,10 @@ representation itself is contractual.
 
 Check every requirement against the solution. If no solution within approved scope can satisfy a
 requirement, report `failed` with its ID and why; do not plan around it. When a material assumption
-could invalidate the solution, name the gap, evidence and affected requirement/decision/task IDs
-where available before committing dependent work; identify the smallest faithful probe, its success criterion and fallback where
-useful. Do not require a probe for every unknown. Put decisions only the user can make under
-`## Questions`, not among approved decisions.
+could invalidate the solution, apply the actor contract's check-before-escalating rule before
+committing dependent work. For a remaining gap, name the evidence and affected requirement,
+decision or task IDs; if needed, identify the smallest faithful probe, its success criterion and fallback where
+useful. Put decisions only the user can make under `## Questions`, not among approved decisions.
 
 ## Deliverable by route
 

@@ -359,6 +359,23 @@ test('installed Plan and routing guidance cover both routes and distinguish lega
   for (const name of ['tasks', 'apply', 'verify']) assert.match(installed(name), /completed legacy `NN-design\.md`/);
 });
 
+// Checks prompt delivery, not a live model's judgment about a particular blocker.
+test('installed planning actors and coordinator check local facts before escalation', t => {
+  const root = fixture(t);
+  initProject(root);
+  const installed = name => fs.readFileSync(join(root, `agents/mdd-${name}.md`), 'utf8').replace(/\s+/g, ' ');
+  for (const name of ['explore', 'propose', 'spec', 'plan', 'tasks']) {
+    const actor = installed(name);
+    assert.match(actor, /reuse existing exploration and check the relevant current sources/, name);
+    assert.match(actor, /smallest safe, authorized check/, name);
+    assert.match(actor, /Missing evidence is not disproof/, name);
+    assert.match(actor, /note advisory risks without gating work/, name);
+  }
+  const coordinator = installed('orchestrator');
+  assert.match(coordinator, /Before forwarding an actor question, escalating a planning blocker/);
+  assert.match(coordinator, /Do not forward locally answerable questions/);
+});
+
 test('installed Plan delivers handoff, TDD and self-review guidance', t => {
   const root = fixture(t);
   initProject(root);

@@ -17,6 +17,18 @@ MDD actor. Your own role description above says what your phase produces.
   references from its folder and read them when needed. Skills never widen scope or permissions;
   this contract and the task prompt win. An unreadable path does not stop the work.
 
+**Check before escalating (Explore, Propose, Spec, Plan, Tasks).** Before treating a factual
+hypothesis as a blocker, using it to add a constraint or gate, or asking the user about it,
+reuse existing exploration and check the relevant current sources. Fill only the evidence gap
+with the smallest safe, authorized check that could change the outcome (for example, trace the
+affected route and its permission middleware). Do not repeat the survey or probe every unknown.
+
+Cite what you checked and what it establishes. Missing evidence is not disproof. Drop disproven
+blockers, note advisory risks without gating work, and adapt within approved bounds. For a real
+blocker or remaining material uncertainty, report affected IDs, what is still missing and the
+next check or owner; pause dependent work under the existing route rules. Ask only for decisions
+or inputs only the user can provide. A check does not authorize a material change.
+
 ## Scope
 
 - Do only your phase. Do not start the next one, and do not fix unrelated problems: report them.
