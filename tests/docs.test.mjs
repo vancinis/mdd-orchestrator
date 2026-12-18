@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const read = path => fs.readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
-const GLOSSARY_TERMS = ['canal', 'stable', 'preview', 'dev', 'versión activa', 'gestor de versiones', 'caché de versiones', 'respaldo'];
+const GLOSSARY_TERMS = ['canal', 'stable', 'preview', 'dev', 'versión activa', 'gestor de versiones', 'caché de versiones', 'respaldo', 'perfil global', 'perfil de sesión'];
 const ADRS = [
   'docs/adr/0001-git-tags-and-owned-clone.md',
   'docs/adr/0002-separate-version-manager.md',
@@ -14,11 +14,24 @@ const ADRS = [
   'docs/adr/0004-automatic-releases.md',
 ];
 
-test('the glossary defines the version management terms', () => {
+test('the glossary defines the version management and profile terms', () => {
   const text = read('GLOSSARY.md');
   for (const term of GLOSSARY_TERMS) {
     assert.match(text, new RegExp(`^## ${term}\\r?$`, 'm'), `GLOSSARY.md: missing term "${term}"`);
   }
+});
+
+test('the OpenCode profile selector and managed loader are discoverable in the docs', () => {
+  const installation = read('docs/installation.md');
+  const tui = read('src/opencode-tui.ts');
+  for (const label of ['/mdd-profile', 'Seleccionar perfil de MDD', 'Usar perfil global']) {
+    assert.ok(tui.includes(label), `TUI lacks "${label}"`);
+    assert.ok(installation.includes(label), `installation.md lacks "${label}"`);
+  }
+  assert.match(installation, /^### Perfil de sesión$/m);
+  assert.match(read('README.md'), /docs\/installation\.md#perfil-de-sesión/);
+  assert.match(read('docs/architecture.md'), /installation\.md#perfil-de-sesión/);
+  assert.match(installation, /^\| `plugins\/mdd-profile\/tui\.ts` \|/m);
 });
 
 test('documented commands and flags exist in the CLI sources', () => {
@@ -171,10 +184,11 @@ const damageScanText = (path, text) => DOCUMENTED_DAMAGE_EXAMPLES[path]
   ? text.replace(DOCUMENTED_DAMAGE_EXAMPLES[path], '') : text;
 
 test('changed contracts and docs are UTF-8, LF and BOM-free without damaged text', () => {
-  for (const path of ['assets/opencode/contracts/actor.md', 'assets/opencode/contracts/workflow.md', 'docs/installation.md', 'docs/architecture.md', 'README.md']) {
+  for (const path of ['assets/opencode/contracts/actor.md', 'assets/opencode/contracts/workflow.md', 'docs/installation.md', 'docs/architecture.md', 'README.md', 'GLOSSARY.md']) {
     const bytes = fs.readFileSync(new URL(`../${path}`, import.meta.url));
     const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     assert.notEqual(bytes.subarray(0, 3).toString('hex'), 'efbbbf', `${path}: BOM`);
+    assert.equal(text.includes('\0'), false, `${path}: NUL`);
     assert.equal(text.includes('\r'), false, `${path}: CR`);
     assert.ok(text.endsWith('\n'), `${path}: final newline`);
     if (DOCUMENTED_DAMAGE_EXAMPLES[path]) assert.equal(text.split(DOCUMENTED_DAMAGE_EXAMPLES[path]).length, 2, `${path}: exactly one documented example passage`);
