@@ -1782,20 +1782,55 @@ const runNumber = (api, number, attempt = 1) => { api.run = { id: RUN, run_attem
 const planSettings = (attempt = 1) => ({ ...settings, runId: RUN, attempt });
 const previewTags = c => releaseTags(c).filter(name => name.includes('-preview.'));
 
-test('F2 windows rotate with the run counter, tile the list, are stable per run and attempt, and recompute from a fresh inventory', async t => {
-  const { c, heads, pulls, ci } = previewFixture(t, 8);
+test('F2 windows rotate: policy', async () => {
+  const pulls = Array.from({ length: 8 }, (_, index) => pr(index + 1, String(index + 1).repeat(40)));
   const api = fakeApi({ pulls });
+  const headsByRef = new Map(pulls.map(pull => [`refs/pull/${pull.number}/head`, pull.head.sha]));
+  let fetched;
+  const git = args => {
+    if (fetched === undefined && args.length === 5 && args.slice(0, 4).join(' ') === 'fetch --no-tags --no-recurse-submodules origin' && headsByRef.has(args[4])) {
+      fetched = headsByRef.get(args[4]);
+      return '';
+    }
+    if (fetched !== undefined && args.length === 3 && args.join(' ') === 'rev-parse --verify FETCH_HEAD^{commit}') {
+      const sha = fetched;
+      fetched = undefined;
+      return sha;
+    }
+    throw new Error(`Unexpected Git command: ${args.join(' ')}`);
+  };
+  const rows = [
+    [1, 0, [1, 2, 3, 4, 5]],
+    [2, 5, [6, 7, 8, 1, 2]],
+    [3, 2, [3, 4, 5, 6, 7]],
+    [4, 7, [8, 1, 2, 3, 4]],
+    [5, 4, [5, 6, 7, 8, 1]],
+  ];
   const windows = [];
-  for (let number = 1; number <= 5; number += 1) {
-    runNumber(api, number);
-    const plan = await runPlan(ci.git, api, planSettings());
-    windows.push(plan.previews.map(item => item.number));
-    assert.equal(plan.previewRemaining, 3);
-    assert.deepEqual(plan.previewWindow, { runNumber: number, start: ((number - 1) * 5) % 8, size: 8 });
+  for (const [number, start, order] of rows) {
+    const work = await previewWork(git, api, { ...settings, tags: [], runNumber: number });
+    const actual = work.candidates.map(item => item.number);
+    assert.deepEqual(actual, order, `candidate order for run ${number}`);
+    assert.deepEqual(work.candidates.map(item => item.source), order.map(prNumber => pulls[prNumber - 1].head.sha));
+    assert.equal(work.remaining, 3);
+    assert.deepEqual(work.ignored, []);
+    assert.deepEqual(work.window, { runNumber: number, start, size: 8 });
+    windows.push(actual);
   }
-  assert.deepEqual(windows, [[1, 2, 3, 4, 5], [6, 7, 8, 1, 2], [3, 4, 5, 6, 7], [8, 1, 2, 3, 4], [5, 6, 7, 8, 1]]);
   // Fairness: any ceil(8/5)=2 consecutive runs include every pull request.
   for (let index = 0; index + 1 < windows.length; index += 1) assert.deepEqual([...new Set([...windows[index], ...windows[index + 1]])].sort(), [1, 2, 3, 4, 5, 6, 7, 8]);
+});
+
+test('F2 windows rotate: integration', async t => {
+  const { c, heads, pulls, ci } = previewFixture(t, 8);
+  const api = fakeApi({ pulls });
+  for (const [number, start, order] of [[2, 5, [6, 7, 8, 1, 2]], [3, 2, [3, 4, 5, 6, 7]]]) {
+    runNumber(api, number);
+    const plan = await runPlan(ci.git, api, planSettings());
+    assert.deepEqual(plan.previews, order.map(prNumber => ({ number: prNumber, source: heads[prNumber - 1] })));
+    assert.equal(plan.previewRemaining, 3);
+    assert.deepEqual(plan.previewWindow, { runNumber: number, start, size: 8 });
+  }
 
   // A re-run of the same run (attempt 2) keeps its window; so does repeating the plan; getRun is the only source of the counter.
   runNumber(api, 3, 2);
