@@ -4,6 +4,16 @@ Las versiones de MDD se publican como etiquetas Git `v<versión>`. Las entradas 
 `npm run release -- <versión>` a partir de Conventional Commits; no las edites a mano dentro de un
 commit de release. Más información en [docs/installation.md](docs/installation.md#versiones-y-releases-mantenimiento).
 
+## [1.0.0-preview.1] - 2026-12-18
+
+Preview · cambios desde `v0.13.0` (intervalo `v0.13.0..4b9efc2`, 2 commits).
+
+### Cambios incompatibles
+- **planning:** mdd-design ya no se instala como actor independiente; las rutas high usan mdd-plan. Los modelos mdd-design existentes se aceptan como alias y los artefactos Design históricos siguen siendo válidos. (`f6ba7e0`)
+
+### Funcionalidades
+- **planning:** share a structured task graph (`4b9efc2`)
+
 ## [0.13.0] - 2026-12-18
 
 Estable · cambios desde `v0.12.0` (intervalo `v0.12.0..5f74f92`, 10 commits).
@@ -155,25 +165,6 @@ Estable · cambios desde `v0.3.2` (intervalo `v0.3.2..210cfe6`, 3 commits).
 
 ### Otros cambios
 - **release:** track source-aware manual release metadata (`d1c709f`)
-
-## [0.4.0-preview.1] - 2026-11-07
-
-Preview · cambios desde `v0.3.0` (intervalo `v0.3.0..8e66bc8`, 7 commits).
-
-### Funcionalidades
-- **verify:** probe edge cases and classify findings by severity (`4092bed`)
-- **apply:** write tests first and prove existing behavior holds (`9725dba`)
-- **runs:** mirror runs to engram and version them only on request (`bdd0b5b`)
-- **workflow:** rerun one reported check before accepting results (`63ccb59`)
-- **workflow:** keep apply inside an explicit edit surface (`a2a0299`)
-- **skills:** resolve skills once per run and pass them by path (`a78df8c`)
-
-## [0.3.3-preview.1] - 2026-11-12
-
-Preview · cambios desde `v0.3.2` (intervalo `v0.3.2..1f049a1`, 1 commits).
-
-### Funcionalidades
-- **reporting:** explain actor results and run outcomes (`1f049a1`)
 
 ## [0.3.2] - 2026-11-11
 
