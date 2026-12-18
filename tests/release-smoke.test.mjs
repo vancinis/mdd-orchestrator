@@ -101,7 +101,7 @@ describe('real manager preparation of published tags', { timeout: TIMEOUT }, () 
   const cleanups = [];
   const world = {};
 
-  /** A local bare origin with baseline v0.3.2, then stable v0.4.0 and preview v0.4.0-preview.1 published by the T2 engine. */
+  /** A local bare origin with engine-published tags and a newer preview alias. */
   before(async () => {
     const t = { after: fn => cleanups.push(fn) };
     const origin = makeOrigin(t, [{ version: '0.3.2' }]);
@@ -113,19 +113,24 @@ describe('real manager preparation of published tags', { timeout: TIMEOUT }, () 
     const git = createAutoGit(origin.work);
     const preview = await publishRelease(git, { source, channel: 'preview', date: '2026-11-13' });
     const stable = await publishRelease(git, { source, channel: 'stable', date: '2026-11-13' });
-    Object.assign(world, { origin, source, preview, stable });
+    const previewAlias = '0.4.0-preview.3';
+    origin.release({ version: previewAlias });
+    Object.assign(world, { origin, source, preview, stable, previewAlias });
   });
   after(() => { for (const cleanup of cleanups.reverse()) cleanup(); });
 
   test('engine fixtures publish the expected tags', () => {
     assert.equal(world.preview.tag, 'v0.4.0-preview.1');
     assert.equal(world.stable.tag, 'v0.4.0');
-    assert.deepEqual(gitIn(world.origin.url, 'tag', '--list').split('\n').sort(), ['v0.3.2', 'v0.4.0', 'v0.4.0-preview.1']);
+    assert.deepEqual(gitIn(world.origin.url, 'tag', '--list').split('\n').sort(), ['v0.3.2', 'v0.4.0', 'v0.4.0-preview.1', `v${world.previewAlias}`]);
   });
 
   for (const key of ['stable', 'preview']) {
-    test(`the manager discovers, resolves and packs the ${key} tag built by the engine, writing only the owned root`, t => {
+    const scenario = key === 'preview' ? ' despite a newer alias' : '';
+    test(`the manager packs the exact ${key} tag built by the engine${scenario}, writing only the owned root`, t => {
       const tag = world[key].tag;
+      const version = tag.slice(1);
+      const alias = key === 'preview' ? world.previewAlias : version;
       const dir = tempDir(t, 'mdd-smoke-run-');
       const root = join(dir, 'owned');
       const home = process.env.HOME;
@@ -137,12 +142,14 @@ describe('real manager preparation of published tags', { timeout: TIMEOUT }, () 
       assert.equal(result.code, 0, `${result.out}\n${result.err}`);
       assert.match(result.out, new RegExp(`Verificando ${tag.replaceAll('.', '\\.')} \\(${key}\\)`));
       assert.match(result.out, /descubrimiento: elegible/);
-      assert.match(result.out, new RegExp(`alias ${key}: ${tag.slice(1).replaceAll('.', '\\.')}`));
+      assert.match(result.out, new RegExp(`alias ${key}: ${alias.replaceAll('.', '\\.')}`));
+      assert.match(result.out, new RegExp(`paquete: my-driven-development@${version.replaceAll('.', '\\.')} `));
       assert.match(result.out, /Humo correcto/);
 
       // The package was really built and packed from the tagged commit: metadata commit, version, build marker.
-      const version = tag.slice(1);
-      const cache = join(root, 'versions', 'cache', version);
+      const cacheRoot = join(root, 'versions', 'cache');
+      assert.deepEqual(readdirSync(cacheRoot), [version]);
+      const cache = join(cacheRoot, version);
       const files = readTarball(join(cache, `my-driven-development-${version}.tgz`));
       assert.equal(JSON.parse(files.get('package.json')).version, version);
       assert.equal(JSON.parse(files.get('dist/built.json')).version, version);
@@ -163,39 +170,33 @@ describe('real manager preparation of published tags', { timeout: TIMEOUT }, () 
       assert.equal(gitIn(world.origin.url, 'for-each-ref'), refsBefore);
       assert.equal(gitIn(world.origin.work, 'status', '--porcelain=v1', '--untracked-files=all'), workBefore);
 
-      // A used root is refused instead of being reused.
-      const again = smoke(args(world.origin.url, tag, root));
-      assert.equal(again.code, 2);
-      assert.match(again.err, /ya tiene contenido/);
+      // Root reuse is channel-independent; exercise the CLI refusal once.
+      if (key === 'stable') {
+        const again = smoke(args(world.origin.url, tag, root));
+        assert.equal(again.code, 2);
+        assert.match(again.err, /ya tiene contenido/);
+      }
     });
   }
 
-  // One reconcile may publish a batch before the smoke runs: the alias is then newer than the requested tag.
-  const batch = [
-    ['stable', 'v0.3.2', '0.3.4', [{ version: '0.3.2' }, { version: '0.3.3' }, { version: '0.3.4' }]],
-    ['preview', 'v0.4.0-preview.1', '0.4.0-preview.3', [{ version: '0.3.2' }, { version: '0.4.0-preview.1' }, { version: '0.4.0-preview.2' }, { version: '0.4.0-preview.3' }]],
-  ];
-  for (const [channel, tag, aliasVersion, specs] of batch) {
-    test(`an earlier ${channel} tag is built and packed exactly while a newer ${channel} alias exists`, t => {
-      const origin = makeOrigin(t, specs);
-      const root = join(tempDir(t, 'mdd-smoke-run-'), 'owned');
-      const result = smoke(args(origin.url, tag, root));
-      assert.equal(result.code, 0, `${result.out}\n${result.err}`);
-      const version = tag.slice(1);
-      assert.match(result.out, new RegExp(`Verificando ${tag.replaceAll('.', '\\.')} \\(${channel}\\)`));
-      assert.match(result.out, new RegExp(`alias ${channel}: ${aliasVersion.replaceAll('.', '\\.')}`));
-      assert.match(result.out, new RegExp(`paquete: my-driven-development@${version.replaceAll('.', '\\.')} `));
-      // The requested exact tag (not the alias) was really prepared and packed.
-      const cache = join(root, 'versions', 'cache');
-      assert.deepEqual(readdirSync(cache), [version]);
-      const tarball = join(cache, version, `my-driven-development-${version}.tgz`);
-      assert.equal(packageJsonOf(tarball).version, version);
-      assert.equal(JSON.parse(readTarball(tarball).get('dist/built.json')).version, version);
-      const entry = JSON.parse(readFileSync(join(cache, version, 'entry.json'), 'utf8'));
-      assert.equal(entry.commit, sha(gitIn(origin.url, 'rev-parse', `${tag}^{commit}`)));
-      assert.equal(existsSync(join(root, 'versions', 'lock.json')), false);
-    });
-  }
+  // A batch may also leave the stable alias newer than the requested stable tag.
+  test('an earlier stable tag is built and packed exactly while a newer stable alias exists', t => {
+    const origin = makeOrigin(t, [{ version: '0.3.2' }, { version: '0.3.3' }, { version: '0.3.4' }]);
+    const root = join(tempDir(t, 'mdd-smoke-run-'), 'owned');
+    const result = smoke(args(origin.url, 'v0.3.2', root));
+    assert.equal(result.code, 0, `${result.out}\n${result.err}`);
+    assert.match(result.out, /Verificando v0\.3\.2 \(stable\)/);
+    assert.match(result.out, /alias stable: 0\.3\.4/);
+    assert.match(result.out, /paquete: my-driven-development@0\.3\.2 /);
+    const cache = join(root, 'versions', 'cache');
+    assert.deepEqual(readdirSync(cache), ['0.3.2']);
+    const tarball = join(cache, '0.3.2', 'my-driven-development-0.3.2.tgz');
+    assert.equal(packageJsonOf(tarball).version, '0.3.2');
+    assert.equal(JSON.parse(readTarball(tarball).get('dist/built.json')).version, '0.3.2');
+    const entry = JSON.parse(readFileSync(join(cache, '0.3.2', 'entry.json'), 'utf8'));
+    assert.equal(entry.commit, origin.commits['0.3.2']);
+    assert.equal(existsSync(join(root, 'versions', 'lock.json')), false);
+  });
 
   test('invalid exact tag, missing tag and an unusable alias channel are still rejected', t => {
     const origin = makeOrigin(t, [{ version: '0.3.2' }, { version: '0.3.3' }]);

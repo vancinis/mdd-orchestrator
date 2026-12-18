@@ -5,6 +5,7 @@ import { assetText, installedAsset, installedName, MDD_ASSETS } from './project-
 import { installedPlugin, LOADER_PATH, LOADER_TEXT, packageState } from './setup.js';
 import { installationPaths } from './installation-paths.js';
 import { loadGlobalSettings } from './global-settings.js';
+import { DEFAULT_SUMMARY } from './settings.js';
 import type { IntegrationDeps } from './integrations.js';
 
 type Check = { check: string; status: 'ok' | 'action' | 'info'; message: string };
@@ -51,7 +52,7 @@ export async function doctor(cwd: string, integrationDeps: IntegrationDeps = {})
   try {
     const settings = loadGlobalSettings();
     const answers = settings.profiles[settings.activeProfile]!.answers;
-    checks.push({ check: 'settings', status: 'ok', message: `Perfil activo «${settings.activeProfile}». Modo: ${answers.mode ?? 'se pregunta en cada run'}. Detalle: ${answers.summary ?? 'medium'}.` });
+    checks.push({ check: 'settings', status: 'ok', message: `Perfil activo «${settings.activeProfile}». Modo: ${answers.mode ?? 'se pregunta en cada run'}. Detalle: ${answers.summary ?? DEFAULT_SUMMARY}.` });
   } catch (error) {
     checks.push({ check: 'settings', status: 'action', message: `La configuración en ${paths.settingsPath} no es válida: ${error instanceof Error ? error.message : 'error desconocido'}. Corregila con mdd-ai config o editando el archivo, y reiniciá OpenCode.` });
   }

@@ -23,8 +23,20 @@ test('the coordinator gets its configured model and one preferences line', () =>
   assert.match(agent.system, /mode=interactive; summary=low/);
 });
 
-test('unset preferences tell the coordinator to ask the mode and default the detail', () => {
-  assert.match(preferencesLine({}), /mode=unset \(ask once per run\); summary=medium/);
+test('unset preferences ask the mode and leave reply detail to the coordinator', () => {
+  assert.match(preferencesLine({}), /mode=unset \(ask once per run\); summary=adaptive\./);
+  assert.match(preferencesLine({ summary: 'medium' }), /summary=medium\./);
+});
+
+test('adaptive reporting is explicit and only reaches the coordinator', () => {
+  const settings = defaultSettings();
+  settings.profiles.default.answers = { mode: 'interactive', summary: 'adaptive' };
+  const coordinator = draft(COORDINATOR, { system: 'You are MDD.' });
+  const actor = draft('mdd-apply', { system: 'You are Apply.' });
+  applyAgentPolicy(coordinator, settings);
+  applyAgentPolicy(actor, settings);
+  assert.match(coordinator.system, /mode=interactive; summary=adaptive/);
+  assert.equal(actor.system, 'You are Apply.');
 });
 
 test('roles without a configured model keep the native model', () => {

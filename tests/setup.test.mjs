@@ -359,6 +359,46 @@ test('installed Plan and routing guidance cover both routes and distinguish lega
   for (const name of ['tasks', 'apply', 'verify']) assert.match(installed(name), /completed legacy `NN-design\.md`/);
 });
 
+test('installed Plan delivers handoff, TDD and self-review guidance', t => {
+  const root = fixture(t);
+  initProject(root);
+  const plan = fs.readFileSync(join(root, 'agents/mdd-plan.md'), 'utf8').replace(/\s+/g, ' ');
+
+  assert.match(plan, /dependent tasks exchange a non-obvious interface/);
+  assert.match(plan, /producer delivers and the consumer expects/);
+  assert.match(plan, /names, types or exact source references/);
+  assert.match(plan, /independent tasks need no redundant interface detail/);
+
+  assert.match(plan, /deterministic, locally runnable behavior changes/);
+  assert.match(plan, /fail-before and pass-after steps/);
+  assert.match(plan, /exact commands and the observable result expected from each/);
+  assert.match(plan, /non-TDD work/);
+  assert.match(plan, /justified exception and the evidence that replaces it/);
+
+  assert.match(plan, /structured self-review/);
+  assert.match(plan, /acceptance coverage/);
+  assert.match(plan, /cross-task interface consistency/);
+  assert.match(plan, /proportion between plan detail and implementation decisions/);
+  assert.match(plan, /repair vague steps/);
+  assert.match(plan, /remove unnecessary code transcription/);
+
+  assert.match(plan, /bounded review of implicit input classes and failure modes relevant to approved behavior/);
+  assert.match(plan, /map each retained risk to a scenario, task or check or record that none were found/);
+  assert.match(plan, /record a gap rather than widening scope/);
+
+  assert.match(plan, /stable IDs \(`R1`\)/);
+  assert.match(plan, /every file each one may change/);
+  assert.match(plan, /what it depends on \(`—` when nothing\)/);
+  assert.match(plan, /disjoint files/);
+  assert.match(plan, /existing behavior it must keep working/);
+  assert.match(plan, /exact commands Verify must run across the whole change/);
+  assert.match(plan, /Mark a scenario as external only when/);
+  assert.match(plan, /Keep everything checkable here as a local scenario/);
+  assert.match(plan, /Start with the smallest complete, maintainable solution/);
+  assert.match(plan, /Never commit, push, open a PR/);
+  assert.doesNotMatch(plan, /git commit|commit after each task/i);
+});
+
 // Checks delivery of the guidance into installed agents only, not agent compliance or speed.
 test('installed guidance builds tests at the cheapest faithful layer and reuses unchanged evidence', t => {
   const root = fixture(t);
@@ -458,7 +498,7 @@ test('installed reporting guidance explains results, continues without pausing a
     A3: 'not just the actor name, outcome or artifact link', A4: 'what it proposes or decides and why',
     A5: 'what actually changed', A6: 'what was checked, the real result',
     A7: '`failed` or `blocked`: what is wrong or missing', A8: 'do not reread full artifacts just to summarize',
-    A9: 'Every level states the substantive result', A10: 'Length follows the substance',
+    A9: 'At every level, state the substantive result', A10: 'Use extra detail for evidence and decisions, not filler',
     A11: 'route actually taken', A12: 'no independent Verify ran', A13: 'Close in the same turn',
     A14: 'If closing without another actor, use only the closing reply',
     A15: "Don't present `closed-unverified` or `abandoned` as success",
@@ -466,7 +506,15 @@ test('installed reporting guidance explains results, continues without pausing a
     P1: '**Automatic:** continue from actor to actor without asking',
     P2: 'Ask only decisions the user alone can make',
     P3: '(`Continuar`, `Ajustar`, `Pausar`)',
-    P4: '`low` = one short paragraph per actor; `medium` = adds purpose and key learnings; `detailed` = adds approach, open items, confidence and status. Default to `medium`.',
+    P4: "Apply `summary` from the preferences line (default `adaptive`) only to the orchestrator's user-facing text",
+    P4a: 'progress updates, direct answers and diagnoses, explanations before questions, and final replies',
+    P4b: 'Never vary actor prompts, internal reports, artifacts, run files or verification requirements by `summary`',
+    P4c: '**`low` (Bajo):** Give the outcome and its practical consequence in a short paragraph when possible',
+    P4d: '**`medium` (Medio):** Also explain why the chosen approach fits and what key findings support the result',
+    P4e: 'explicitly separate the rationale, evidence and follow-up',
+    P4f: 'explain what that evidence does and does not establish',
+    P4g: 'Use the selected `summary` level (section 6)',
+    P4h: 'omit commands, paths, counts and rejected options unless the user needs them',
     P5: "Closing with gaps requires the user's choice, not inferred consent",
     P6: 'Artifacts, prompts to actors and the run file stay in English',
     P7: 'Never present an unrun check as passed or a failure as success',
@@ -478,6 +526,7 @@ test('installed reporting guidance explains results, continues without pausing a
   const section = number => orchestrator.split(`## ${number}. `)[1]?.split(`## ${number + 1}. `)[0] ?? '';
   has(section(3), 'what you understood, the level and the next actor', 'opening');
   const reporting = section(6);
+  has(reporting, '**`adaptive` (A criterio del orquestador):** Do not apply a fixed detail preset', 'adaptive reporting');
   has(reporting, "Lead with what the result means for the user's request", 'conclusion');
   has(reporting, 'state your recommendation, why, and what the evidence does not yet support', 'decision');
   has(reporting, 'Otherwise lead with the concrete change or finding', 'progress');
@@ -983,6 +1032,10 @@ test('doctor reports the active preferences from the global settings', async t =
   const report = await doctor(root);
   assert.equal(report.ready, true);
   assert.match(report.checks.find(check => check.check === 'settings').message, /Modo: automatic\. Detalle: detailed\./);
+  delete settings.profiles.default.answers.summary;
+  saveSettings(root, settings);
+  const unset = await doctor(root);
+  assert.match(unset.checks.find(check => check.check === 'settings').message, /Modo: automatic\. Detalle: adaptive\./);
 });
 
 test('doctor flags a hand-edited installed agent, a raw uncomposed agent and a missing loader', async t => {

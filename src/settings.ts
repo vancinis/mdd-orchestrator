@@ -12,10 +12,11 @@ export const NATIVE_SUBAGENTS = Object.freeze(['explore', 'general'] as const);
 export type NativeSubagent = typeof NATIVE_SUBAGENTS[number];
 
 export const MODES = Object.freeze(['automatic', 'interactive'] as const);
-export const SUMMARIES = Object.freeze(['low', 'medium', 'detailed'] as const);
+export const SUMMARIES = Object.freeze(['low', 'medium', 'detailed', 'adaptive'] as const);
 /** Preferences the orchestrator reads from its prompt. Unset values are asked or defaulted there. */
 export type Mode = typeof MODES[number];
 export type Summary = typeof SUMMARIES[number];
+export const DEFAULT_SUMMARY: Summary = 'adaptive';
 export type Preferences = { mode?: Mode; summary?: Summary };
 export type ContextSettings = { notice?: boolean; checkpoint?: boolean; noticeThreshold?: number };
 export const CONTEXT_DEFAULTS = Object.freeze({ notice: true, checkpoint: true, noticeThreshold: 70 });

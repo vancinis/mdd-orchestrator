@@ -51,6 +51,13 @@ useful. Do not require a probe for every unknown. Put decisions only the user ca
   they prove. Each task must fit one fresh Apply actor. Mark which tasks are independent and write
   disjoint files, so they can run in parallel. Do not add components just to make tasks parallel;
   use sequential work when the simpler solution needs it.
+  When dependent tasks exchange a non-obvious interface, name in the task what the producer
+  delivers and the consumer expects (names, types or exact source references), so a fresh Apply
+  actor need not rediscover earlier decisions; independent tasks need no redundant interface detail.
+  For deterministic, locally runnable behavior changes, state the fail-before and pass-after steps
+  with exact commands and the observable result expected from each. For non-TDD work (no runnable
+  harness, nondeterministic behavior, docs/config only, or a behavior-preserving refactor), state
+  the justified exception and the evidence that replaces it.
   For a non-obvious implementation choice, keep the cue brief: in the task description, name the
   chosen approach and the relevant source seam or constraint (for example, the symbol or existing
   pattern to reuse). Leave obvious mechanics to Apply.
@@ -60,6 +67,14 @@ useful. Do not require a probe for every unknown. Put decisions only the user ca
 Mark a scenario as external only when it can be observed solely outside this workspace (a device,
 production, a live third-party service, a person). Keep everything checkable here as a local
 scenario.
+
+Before finishing, run a structured self-review of the draft and repair what it finds: (1) acceptance
+coverage, with every R/S mapped to a task or check; (2) cross-task interface consistency; and
+(3) proportion between plan detail and implementation decisions: repair vague steps and remove
+unnecessary code transcription while leaving implementation choices with Apply. Then make a bounded
+review of implicit input classes and failure modes relevant to approved behavior: map each retained
+risk to a scenario, task or check or record that none were found; record a gap rather than widening
+scope when covering a risk would exceed the approved behavior.
 
 If route-changing uncertainty about scope, requirements, architecture, impact or coordination cannot
 be resolved confidently on medium, return `blocked`, identify the affected IDs and evidence, stop

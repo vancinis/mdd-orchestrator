@@ -82,10 +82,10 @@
         },
         "answers": {
           "type": "object",
-          "description": "Orchestrator preferences. Unset mode is asked once per run; unset summary means medium.",
+          "description": "Orchestrator preferences. Unset mode is asked once per run; unset summary lets the orchestrator adapt the detail.",
           "properties": {
             "mode": { "enum": ["automatic", "interactive"] },
-            "summary": { "enum": ["low", "medium", "detailed"] },
+            "summary": { "enum": ["low", "medium", "detailed", "adaptive"] },
             "certainty": { "deprecated": true },
             "artifactStore": { "deprecated": true },
             "complexity": { "deprecated": true }
