@@ -6,8 +6,8 @@ export class LocalFileError extends Error {
   constructor() { super('Local storage unavailable or unsafe. Check permissions and file types.'); }
 }
 
-/** The only files MDD writes through this class: the global settings, the install ledger and the integrations manifest. */
-export const LOCAL_NAMES = Object.freeze(['mdd.config.json', 'mdd/setup-assets.json', 'mdd/integrations/manifest.json'] as const);
+/** The only files MDD writes through this class. */
+export const LOCAL_NAMES = Object.freeze(['mdd.config.json', 'mdd/setup-assets.json', 'mdd/integrations/manifest.json', 'persona-selections.json'] as const);
 export type LocalName = typeof LOCAL_NAMES[number];
 
 /**
@@ -42,15 +42,40 @@ function regular(path: string): boolean {
   return true;
 }
 
-/** Every component of an existing directory path must be a real directory, never a link. */
-function realDirectory(path: string): void {
+/** Checks an absolute directory path in order, returning false for absence and rejecting links. */
+export function realDirectoryExists(path: string): boolean {
   const root = parse(path).root;
   let current = root;
   for (const part of relative(root, path).split(sep).filter(Boolean)) {
     current = join(current, part);
-    const stat = fs.lstatSync(current);
+    const stat = fs.lstatSync(current, { throwIfNoEntry: false });
+    if (!stat) return false;
     if (!stat.isDirectory() || stat.isSymbolicLink()) throw new LocalFileError();
   }
+  return true;
+}
+
+/** Read an already scoped path without following a leaf link or reading unbounded bytes. */
+export function readBoundedRegularFile(path: string, limit: number): Buffer {
+  const fd = fs.openSync(path, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0));
+  try {
+    const stat = fs.fstatSync(fd);
+    const current = fs.lstatSync(path);
+    if (!stat.isFile() || stat.nlink !== 1 || stat.size > limit || !current.isFile() ||
+        current.nlink !== 1 || stat.dev !== current.dev || stat.ino !== current.ino) throw new LocalFileError();
+    const bytes = Buffer.alloc(stat.size);
+    let count = 0;
+    while (count < bytes.length) {
+      const read = fs.readSync(fd, bytes, count, bytes.length - count, null);
+      if (!read) break;
+      count += read;
+    }
+    const after = fs.fstatSync(fd);
+    if (count !== stat.size || after.size !== stat.size || after.mtimeMs !== stat.mtimeMs || after.nlink !== 1) {
+      throw new LocalFileError();
+    }
+    return bytes;
+  } finally { fs.closeSync(fd); }
 }
 
 function acquire(lock: string): number {
@@ -77,7 +102,7 @@ export class LocalFiles {
 
   #path(name: LocalName, create: boolean): string {
     if (!LOCAL_NAMES.includes(name)) throw new LocalFileError();
-    realDirectory(this.#root);
+    if (!realDirectoryExists(this.#root)) throw new LocalFileError();
     const path = join(this.#root, name);
     let current = this.#root;
     for (const part of relative(this.#root, dirname(path)).split(sep).filter(Boolean)) {
@@ -86,7 +111,7 @@ export class LocalFiles {
         if (!create) return path;
         fs.mkdirSync(current, { mode: 0o700 });
       }
-      realDirectory(current);
+      if (!realDirectoryExists(current)) throw new LocalFileError();
     }
     regular(path);
     return path;
@@ -95,14 +120,8 @@ export class LocalFiles {
   read(name: LocalName, limit: number): string | undefined {
     const path = this.#path(name, false);
     if (!regular(path)) return undefined;
-    const fd = fs.openSync(path, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
-    try {
-      const stat = fs.fstatSync(fd);
-      if (!stat.isFile() || stat.nlink !== 1 || stat.size > limit) throw new LocalFileError();
-      const bytes = fs.readFileSync(fd);
-      if (bytes.length > limit) throw new LocalFileError();
-      return bytes.toString('utf8');
-    } finally { fs.closeSync(fd); }
+    const bytes = readBoundedRegularFile(path, limit);
+    return name === 'persona-selections.json' ? new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes) : bytes.toString('utf8');
   }
 
   /** Replaces the file with `change(previous)` under a lock; `undefined` removes it. */

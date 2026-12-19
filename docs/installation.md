@@ -478,8 +478,8 @@ hacia adelante.
 
 ## Configuración
 
-Un único archivo global: `<raíz OpenCode>/mdd/mdd.config.json`. Se edita con `mdd-ai config` (nada
-se escribe hasta **Guardar y salir**) o a mano. Esquema:
+El archivo principal de configuración global es `<raíz OpenCode>/mdd/mdd.config.json`. Se edita
+con `mdd-ai config` (nada se escribe hasta **Guardar y salir**) o a mano. Esquema:
 [`mdd-config.schema.json`](mdd-config.schema.json). Reiniciá OpenCode para aplicar los cambios de
 la configuración global al comportamiento general del plugin. Las sesiones con perfil elegido
 vuelven a leer la configuración de modelos al iniciar trabajo nuevo, como se explica abajo.
@@ -526,6 +526,39 @@ En **Preferencias → Nivel de detalle de los reportes**, **A criterio del orque
 **Sin fijar** elimina la preferencia guardada y deja el detalle a criterio del orquestador.
 **Medio** solo se aplica si lo elegís explícitamente. Ninguna de estas opciones cambia el modo
 de avance, los reportes internos de los actores ni los requisitos de verificación.
+
+### Persona del orquestador
+
+Cada perfil empieza con **Sin persona**. MDD no incluye ni selecciona archivos de ejemplo.
+
+1. Creá `mdd/personas/` dentro de la raíz **global** de configuración de OpenCode (la ruta
+   exacta aparece en **Persona**). Guardá ahí un archivo de confianza como `Ágil.md`:
+
+   ```markdown
+   Resume primero.
+   ```
+
+2. Abrí `mdd-ai config`, elegí el perfil en **Perfiles** y seleccioná el archivo en
+   **Persona** (opción 9). Solo se listan archivos `.md` directos, sin enlaces, con texto
+   UTF-8 no vacío, sin caracteres NUL y de hasta 16 KiB. No se buscan archivos en el proyecto.
+3. Elegí **Guardar y salir** y reiniciá OpenCode. Al iniciar, MDD lee la persona del perfil
+   activo global. Para quitarla, elegí **Sin persona**, guardá y reiniciá.
+
+La persona solo agrega guía para `mdd-orchestrator`. El Markdown se usa como texto literal:
+no configura modelos, herramientas ni permisos y no reemplaza los contratos, las preferencias,
+las reglas de aprobación ni la verificación requerida. Tampoco cambia a los actores ni a los
+jueces. El selector de perfil de sesión cambia solo modelos y variantes, no la persona.
+Podés editar tu Markdown y reiniciar para cargar el nuevo texto.
+
+La selección guarda solo los nombres de archivo por perfil en `mdd/persona-selections.json`,
+separado de `mdd.config.json`. No cambia el esquema ni interfiere con los lectores estrictos de
+versiones anteriores. Los Markdown son tuyos y no forman parte del registro de archivos instalados.
+
+| Si pasa esto | Qué hacer |
+|---|---|
+| El Markdown elegido falta o no es válido | OpenCode informa el problema y el orquestador funciona sin esa guía. En **Persona** podés elegir otro archivo o **Sin persona**, aunque ya no exista el directorio. |
+| `persona-selections.json` es inválido o inaccesible | Podés seguir editando perfiles; MDD no sobrescribe el archivo. Revisá los permisos o hacé una copia y repará o mové el archivo antes de volver a abrir el editor. |
+| El guardado fue parcial o se interrumpió | Primero se guarda la configuración del perfil y después la selección, sin deshacer la primera escritura. Volvé a abrir `mdd-ai config`, comprobá qué quedó guardado y reintentá el cambio que falte. Si falla el primer guardado, no se intenta escribir la selección. |
 
 ### Aviso de contexto y punto de control
 
