@@ -4,6 +4,17 @@ Las versiones de MDD se publican como etiquetas Git `v<versión>`. Las entradas 
 `npm run release -- <versión>` a partir de Conventional Commits; no las edites a mano dentro de un
 commit de release. Más información en [docs/installation.md](docs/installation.md#versiones-y-releases-mantenimiento).
 
+## [0.14.0] - 2026-12-19
+
+Estable · cambios desde `v0.13.0` (intervalo `v0.13.0..3cfdc72`, 3 commits).
+
+### Funcionalidades
+- **opencode:** select model profiles per session (`42b943f`)
+- **setup:** manage the profile selector across version switches (`c03ab07`)
+
+### Otros cambios
+- explain session profile selection and model precedence (`959fa4a`)
+
 ## [0.13.0] - 2026-12-18
 
 Estable · cambios desde `v0.12.0` (intervalo `v0.12.0..5f74f92`, 10 commits).
@@ -155,25 +166,6 @@ Estable · cambios desde `v0.3.2` (intervalo `v0.3.2..210cfe6`, 3 commits).
 
 ### Otros cambios
 - **release:** track source-aware manual release metadata (`d1c709f`)
-
-## [0.4.0-preview.1] - 2026-11-07
-
-Preview · cambios desde `v0.3.0` (intervalo `v0.3.0..8e66bc8`, 7 commits).
-
-### Funcionalidades
-- **verify:** probe edge cases and classify findings by severity (`4092bed`)
-- **apply:** write tests first and prove existing behavior holds (`9725dba`)
-- **runs:** mirror runs to engram and version them only on request (`bdd0b5b`)
-- **workflow:** rerun one reported check before accepting results (`63ccb59`)
-- **workflow:** keep apply inside an explicit edit surface (`a2a0299`)
-- **skills:** resolve skills once per run and pass them by path (`a78df8c`)
-
-## [0.3.3-preview.1] - 2026-11-12
-
-Preview · cambios desde `v0.3.2` (intervalo `v0.3.2..1f049a1`, 1 commits).
-
-### Funcionalidades
-- **reporting:** explain actor results and run outcomes (`1f049a1`)
 
 ## [0.3.2] - 2026-11-11
 
