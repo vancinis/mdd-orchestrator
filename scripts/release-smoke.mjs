@@ -118,7 +118,7 @@ export function packageJsonOf(tarball) {
 }
 
 async function loadManager() {
-  const base = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+  const base = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'versions');
   try {
     const load = name => import(pathToFileURL(join(base, name)).href);
     const [store, source, versions] = await Promise.all([load('version-store.js'), load('version-source.js'), load('versions.js')]);

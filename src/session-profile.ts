@@ -1,7 +1,7 @@
 import { Model } from '@opencode/plugin';
 import type { Plugin } from '@opencode/plugin';
 import { z } from 'zod';
-import { loadGlobalSettings } from './global-settings.js';
+import { loadGlobalSettings } from './config/global-settings.js';
 import { activeProfile, agentFor, MODEL_ROLES, NATIVE_SUBAGENTS } from './settings.js';
 import type { NamedProfile, Settings } from './settings.js';
 import { sameModel, sessionProfileRpc } from './session-profile-rpc.js';

@@ -7,6 +7,11 @@ asiste al orquestador con un aviso de contexto y un punto de control para la com
 
 ## Componentes
 
+La raíz de `src/` conserva las entradas públicas y los módulos que consulta el gestor en cada
+paquete. `plugin/` reúne el aviso de contexto y el punto de control; `install/`, la instalación
+y los lanzadores; `config/`, las preferencias; `integrations/`, las herramientas opcionales;
+`versions/`, la selección y el cambio de versión; y `shared/`, las utilidades comunes.
+
 | Componente | Dónde está | Qué hace |
 |---|---|---|
 | Contratos | `assets/opencode/contracts/` | Las guías: el flujo de trabajo (`workflow.md`), el formato del archivo de ejecución (`run-file.md`) y las reglas comunes de los actores (`actor.md`). |
@@ -15,8 +20,8 @@ asiste al orquestador con un aviso de contexto y un punto de control para la com
 | Comandos | `assets/opencode/commands/` | `/ship` corre en la sesión actual de OpenCode y carga `mdd-ship`. Es el pedido explícito de publicar solo ese cambio, sin abrir una ejecución; la skill define el procedimiento. |
 | Plugin de servidor | `src/opencode-plugin.ts`, `src/session-profile.ts` | Aplica los modelos globales y de sesión, agrega las preferencias (`mode`, `summary`), integra el aviso de contexto y el punto de control, y registra la única herramienta: `mdd_jd_inspect`, solo para los jueces. |
 | Selector en la terminal | `src/opencode-tui.ts` | Registra `/mdd-profile` y la entrada de la paleta; consulta y cambia la selección mediante RPC al servidor. Se carga desde `plugins/mdd-profile/tui.ts`, separado de `plugins/mdd.ts`. |
-| Instalador y CLI | `src/cli.ts`, `src/setup*.ts`, `src/config-ui.ts`, `src/doctor.ts` | `mdd-ai setup`, `update`, `link`, `doctor`, `config` y `profile` de la versión activa. |
-| Gestor de versiones | `src/version-*.ts`, `src/versions.ts` | `mdd-ai use` y `versions`, el asistente de versiones, el clon propio del origen, respaldos, caché y recuperación. Vive en `mdd/manager`, fuera del paquete instalado, y atiende `link`; `setup` y `update` abren primero el asistente y solo delegan en la versión activa si se conserva la actual; delega el resto sin cambios a la versión activa. Decisiones: [ADR 0001](adr/0001-git-tags-and-owned-clone.md), [0002](adr/0002-separate-version-manager.md), [0003](adr/0003-backup-and-replace-on-switch.md). |
+| Instalador y CLI | `src/cli.ts`, `src/setup.ts`, `src/install/`, `src/config/` | `mdd-ai setup`, `update`, `link`, `doctor`, `config` y `profile` de la versión activa. |
+| Gestor de versiones | `src/version-*.ts`, `src/versions/versions.ts` | `mdd-ai use` y `versions`, el asistente de versiones, el clon propio del origen, respaldos, caché y recuperación. Vive en `mdd/manager`, fuera del paquete instalado, y atiende `link`; `setup` y `update` abren primero el asistente y solo delegan en la versión activa si se conserva la actual; delega el resto sin cambios a la versión activa. Decisiones: [ADR 0001](adr/0001-git-tags-and-owned-clone.md), [0002](adr/0002-separate-version-manager.md), [0003](adr/0003-backup-and-replace-on-switch.md). |
 
 ```mermaid
 flowchart LR

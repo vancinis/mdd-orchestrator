@@ -1,13 +1,13 @@
 import { Model, Plugin } from '@opencode/plugin';
 import { resolve } from 'node:path';
 import { z } from 'zod';
-import { loadGlobalSettings } from './global-settings.js';
+import { loadGlobalSettings } from './config/global-settings.js';
 import { activeProfile, agentFor, contextSettings, DEFAULT_SUMMARY, MODEL_ROLES } from './settings.js';
 import type { Preferences, Settings } from './settings.js';
 import { JD_INSPECT, inspectJudgmentTarget, isJudge } from './judgment-day.js';
-import { createContextWatch } from './context-notice.js';
-import { checkpointText, readRun, resolveActiveRun, runCandidates } from './run-checkpoint.js';
-import { classify, readLayers } from './integration-config.js';
+import { createContextWatch } from './plugin/context-notice.js';
+import { checkpointText, readRun, resolveActiveRun, runCandidates } from './plugin/run-checkpoint.js';
+import { classify, readLayers } from './integrations/integration-config.js';
 import { childTarget, COORDINATOR, registerSessionProfiles } from './session-profile.js';
 
 export { COORDINATOR };

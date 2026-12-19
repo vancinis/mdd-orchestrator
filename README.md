@@ -241,7 +241,7 @@ Ver [perfil de sesión](docs/installation.md#perfil-de-sesión).
 ```powershell
 npm ci --ignore-scripts
 npm run typecheck
-npm test                  # limpia dist/, compila y corre tests/*.test.mjs
+npm test                  # limpia dist/, compila y corre tests/**/*.test.mjs
 ```
 
 `npm test` aísla HOME, XDG y APPDATA en un directorio temporal y no ejecuta inferencia.

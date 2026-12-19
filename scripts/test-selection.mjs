@@ -1,23 +1,25 @@
 import { spawnSync } from 'node:child_process';
 import { globSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const fastTests = [
-  'tests/context-notice.test.mjs',
-  'tests/docs.test.mjs',
-  'tests/explain-skill.test.mjs',
-  'tests/ship-skill.test.mjs',
-  'tests/tui.test.mjs',
-  'tests/workflows.test.mjs',
+  'tests/plugin/context-notice.test.mjs',
+  'tests/maintenance/docs.test.mjs',
+  'tests/maintenance/explain-skill.test.mjs',
+  'tests/maintenance/ship-skill.test.mjs',
+  'tests/config/tui.test.mjs',
+  'tests/maintenance/workflows.test.mjs',
 ];
 
 const usage = 'Usage: node scripts/test-selection.mjs <fast|integration>';
 
 export function selectTests(mode, cwd, allowlist = fastTests) {
   if (mode !== 'fast' && mode !== 'integration') throw new Error(usage);
-  const inventory = globSync('*.test.mjs', { cwd: join(cwd, 'tests') })
-    .map(name => `tests/${name}`).sort();
+  const inventory = globSync('**/*.test.mjs', { cwd: join(cwd, 'tests'), withFileTypes: true })
+    .filter(entry => entry.isFile())
+    .map(entry => join(entry.parentPath, entry.name))
+    .map(path => relative(cwd, path).replaceAll('\\', '/')).sort();
   const fast = new Set();
   for (const file of allowlist) {
     if (fast.has(file)) throw new Error(`Duplicate fast test: ${file}`);

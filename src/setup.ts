@@ -3,8 +3,8 @@ import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { assetText, installedAsset, installedName, MDD_ASSETS, MDD_PACKAGED_ASSETS, PACKAGE_ROOT } from './project-assets.js';
-import { scopedPath, fileDigest } from './safe-paths.js';
-import { LocalFiles } from './local-files.js';
+import { builtFiles, scopedPath, fileDigest } from './shared/safe-paths.js';
+import { LocalFiles } from './shared/local-files.js';
 
 export const LOADER_PATH = 'plugins/mdd.ts';
 export const LOADER_TEXT = "export { default } from '../mdd/node_modules/my-driven-development/dist/opencode-plugin.js';\n";
@@ -27,7 +27,7 @@ export function installedPlugin(root: string): string {
 }
 export function assertMatchingPackage(root: string): void {
   const installed = dirname(dirname(installedPlugin(root)));
-  const files = [...MDD_PACKAGED_ASSETS, ...fs.readdirSync(join(PACKAGE_ROOT, 'dist')).filter(name => /\.(js|d\.ts)$/.test(name)).map(name => `dist/${name}`)];
+  const files = [...MDD_PACKAGED_ASSETS, ...builtFiles(join(PACKAGE_ROOT, 'dist')).map(name => `dist/${name}`)];
   for (const name of files) {
     if (fileDigest(scopedPath(installed, name)) !== fileDigest(scopedPath(PACKAGE_ROOT, name))) throw new Error('Existing MDD package differs from this setup package. Run setup from that installation or explicitly reconcile the owned package first.');
   }
@@ -52,7 +52,7 @@ function packageVersion(root: string): string {
 /** Provenance for display only; assertMatchingPackage stays the single authority on equality. */
 function packageDigest(root: string): string {
   const dist = join(root, 'dist');
-  const built = fs.existsSync(dist) ? fs.readdirSync(dist).filter(name => /\.(js|d\.ts)$/.test(name)).map(name => `dist/${name}`) : [];
+  const built = fs.existsSync(dist) ? builtFiles(dist).map(name => `dist/${name}`) : [];
   const hash = createHash('sha256');
   for (const name of [...MDD_PACKAGED_ASSETS, ...built].sort()) hash.update(`${name}:${fileDigest(scopedPath(root, name))}\n`);
   return hash.digest('hex');
