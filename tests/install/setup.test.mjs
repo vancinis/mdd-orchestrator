@@ -12,6 +12,9 @@ const saveSettings = (root, value) => writeSettings(join(root, 'mdd'), value);
 import { MDD_ASSETS, MDD_CONTRACTS, PACKAGE_ROOT, assetText, installedAsset, installedName } from '../../dist/project-assets.js';
 import { runConfigUI } from '../../dist/config/config-ui.js';
 import { pathToFileURL } from 'node:url';
+import { Host } from '@opencode/plugin/host';
+
+const PROFILE_LOADER = 'plugins/mdd-profile/tui.ts';
 
 const link = (target, path) => fs.symlinkSync(target, path, process.platform === 'win32' ? 'junction' : 'dir');
 function fixture(t, installed = true) {
@@ -46,7 +49,7 @@ function snapshot(root) {
 const composed = name => installedAsset(PACKAGE_ROOT, name).content;
 const AGENTS = MDD_ASSETS.filter(name => name.startsWith('assets/opencode/agents/'));
 
-test('init installs only owned assets, preserves user files and is byte-idempotent', t => {
+test('init installs only owned assets, preserves user files and is byte-idempotent', async t => {
   const root = fixture(t);
   fs.mkdirSync(join(root, 'agents'), { recursive: true }); fs.writeFileSync(join(root, 'agents/custom.md'), 'user actor');
   fs.mkdirSync(join(root, 'skills/custom'), { recursive: true }); fs.writeFileSync(join(root, 'skills/custom/SKILL.md'), 'user skill');
@@ -56,6 +59,11 @@ test('init installs only owned assets, preserves user files and is byte-idempote
   assert.equal(first.restartRequired, true);
   for (const [path, text] of Object.entries(before)) assert.equal(fs.readFileSync(join(root, path), 'utf8'), text);
   assert.equal(fs.readFileSync(join(root, LOADER_PATH), 'utf8'), LOADER_TEXT);
+  assert.ok(fs.existsSync(join(root, PROFILE_LOADER)), 'setup installs the profile loader');
+  const parts = Host.resolve({ directory: join(root, 'plugins/mdd-profile') });
+  assert.equal(parts.server, undefined);
+  assert.ok(parts.tui);
+  assert.equal((await Host.load(parts.tui)).default.id, 'mdd-profile');
   assert.equal(fs.readFileSync(join(root, PRIVATE_IGNORE_PATH), 'utf8'), '*\n!.gitignore\n');
   assert.equal(fs.existsSync(join(root, TUI_CONFIG_PATH)), false, 'a fresh install never creates cli.json');
   assert.equal(fs.existsSync(join(root, 'contracts')), false, 'contracts are composed, never installed on their own');
@@ -63,6 +71,38 @@ test('init installs only owned assets, preserves user files and is byte-idempote
   assert.deepEqual(Object.keys(manifest).sort(), [...MDD_ASSETS.map(installedName), LOADER_PATH, PRIVATE_IGNORE_PATH].sort());
   const installed = snapshot(root); const second = initProject(root);
   assert.equal(second.created, 0); assert.equal(second.unchanged, first.created); assert.deepEqual(snapshot(root), installed);
+});
+
+test('setup refuses a foreign profile loader without writing anything', t => {
+  const root = fixture(t);
+  fs.mkdirSync(join(root, 'plugins/mdd-profile'), { recursive: true });
+  fs.writeFileSync(join(root, PROFILE_LOADER), '// user-owned plugin\n');
+  const before = snapshot(root);
+  assert.throws(() => initProject(root), /refuses to overwrite.*mdd-profile/);
+  assert.deepEqual(snapshot(root), before);
+});
+
+test('doctor detects missing profile build modules and loader offline without writing', async t => {
+  const root = fixture(t);
+  initProject(root);
+  const trap = { fetch: () => assert.fail('no network'), run: () => assert.fail('no subprocess') };
+  const verify = async (path, check) => {
+    const bytes = fs.readFileSync(path);
+    fs.unlinkSync(path);
+    try {
+      const before = snapshot(root);
+      const report = await doctor(root, trap);
+      assert.equal(report.ready, false);
+      assert.equal(report.checks.find(item => item.check === check).status, 'action');
+      assert.equal(fs.existsSync(path), false);
+      assert.deepEqual(snapshot(root), before);
+    } finally { fs.writeFileSync(path, bytes); }
+  };
+  for (const module of ['opencode-tui', 'session-profile', 'session-profile-rpc']) {
+    await verify(join(root, 'mdd/node_modules/my-driven-development/dist', `${module}.js`), 'build');
+  }
+  await verify(join(root, PROFILE_LOADER), 'agents-and-skills');
+  assert.equal((await doctor(root, trap)).ready, true);
 });
 
 test('setup and update keep independent same-name skills and run refresh from the private package', t => {

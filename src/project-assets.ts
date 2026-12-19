@@ -25,6 +25,7 @@ export const MDD_ASSETS = Object.freeze([
   'assets/opencode/skills/mdd-explain/SKILL.md', 'assets/opencode/skills/mdd-explain/assets/template.html',
   'assets/opencode/skills/mdd-explain/references/authoring.md',
   'assets/opencode/skills/mdd-ship/SKILL.md', 'assets/opencode/commands/ship.md',
+  'assets/opencode/plugins/mdd-profile/tui.ts',
 ]);
 
 // These skill IDs can already belong to the user. Keep even identical copies out of host ownership.

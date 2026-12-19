@@ -118,11 +118,23 @@ function host(t, { directory = process.cwd(), events = [] } = {}) {
   const tools = [];
   const hooks = {};
   const toolHooks = {};
+  const bindings = new Map();
+  const rpc = {};
   const agents = [draft(COORDINATOR, { system: 'base' }), draft('mdd-jd-judge-a'), draft('build')];
   const transforms = [];
   const drained = Promise.withResolvers();
   let disposed = 0;
   const ctx = {
+    storage: {
+      get: async key => bindings.get(key),
+      set: async (key, value) => bindings.set(key, value),
+      remove: async key => bindings.delete(key),
+    },
+    rpc: { register: async (definition, handlers) => {
+      rpc.definition = definition;
+      Object.assign(rpc, handlers);
+      return { events: { emit: async () => {} } };
+    } },
     location: { directory, project: { directory: process.cwd(), id: 'project' } },
     agent: { transform: async callback => {
       transforms.push(callback);
@@ -149,8 +161,17 @@ function host(t, { directory = process.cwd(), events = [] } = {}) {
        if (!signal.aborted) await new Promise(resolve => signal.addEventListener('abort', resolve, { once: true }));
     } }) },
   };
-  return { ctx, tools, hooks, toolHooks, agents, transforms, drained: drained.promise, disposed: () => disposed };
+  return { ctx, tools, hooks, toolHooks, agents, transforms, rpc, drained: drained.promise, disposed: () => disposed };
 }
+
+test('server registers session profile RPC and prompt admission', async t => {
+  isolateHome(t);
+  const fake = host(t);
+  const dispose = await plugin.setup(fake.ctx);
+  t.after(dispose);
+  assert.deepEqual(await fake.rpc.list({}), { names: ['default'], global: 'default' });
+  assert.equal(typeof fake.hooks.prompt, 'function');
+});
 
 test('workspace CodeGraph registration controls MDD guidance at startup only', async t => {
   const root = isolateHome(t);
@@ -533,4 +554,45 @@ test('the registered execute.before hook reads the active profile and host calle
     await fake.toolHooks['execute.before'](excluded);
     assert.deepEqual(excluded, before);
   }
+});
+
+test('selected MDD and native children read current role models without changing shared definitions', async t => {
+  isolateHome(t);
+  const settings = defaultSettings();
+  settings.profiles.default.models['mdd-apply'] = 'p/startup#high';
+  settings.profiles.default.subagentModels = { explore: 'p/global' };
+  settings.profiles.sol = { models: { 'mdd-apply': 'p/pinned/path#high' }, answers: {}, subagentModels: { general: 'p/pinned' } };
+  saveGlobalSettings(settings);
+  const fake = host(t);
+  const parent = { providerID: 'p', id: 'parent', variant: 'deep' };
+  const sessions = new Map(['pinned', 'global'].map(id => [id, { id, agent: COORDINATOR, model: parent, location: fake.ctx.location }]));
+  fake.ctx.session.get = async ({ sessionID }) => sessions.get(sessionID);
+  const nativeApply = Model.Ref.parse('p/pre-policy#low');
+  fake.agents.push(draft('mdd-apply', { model: nativeApply }));
+  const cleanup = await plugin.setup(fake.ctx);
+  t.after(cleanup);
+  // Like the host, reapply from the underlying agent definitions rather than our previous edit.
+  fake.agents.find(agent => agent.id === 'mdd-apply').model = nativeApply;
+  await fake.drained;
+  await fake.rpc.choose({ sessionID: 'pinned', profile: 'sol' });
+  const call = async (sessionID, agent, overrides = {}) => {
+    const input = { agent, prompt: 'Original', ...overrides };
+    const event = { sessionID, agent: COORDINATOR, tool: 'subagent', input };
+    await fake.toolHooks['execute.before'](event);
+    return event.input;
+  };
+  assert.deepEqual(await call('pinned', 'mdd-apply'), { agent: 'mdd-apply', prompt: 'Original', model: 'p/pinned/path#high' });
+  assert.equal((await call('pinned', 'general')).model, 'p/pinned');
+  assert.equal((await call('pinned', 'explore')).model, 'p/global');
+  assert.equal((await call('global', 'mdd-apply')).model, undefined);
+  assert.equal((await call('pinned', 'mdd-apply', { model: 'p/manual#low' })).model, 'p/manual#low');
+  assert.equal((await call('pinned', 'mdd-apply', { sessionID: 'existing' })).model, undefined);
+  delete settings.profiles.sol.models['mdd-apply'];
+  settings.profiles.default.models['mdd-apply'] = 'p/live';
+  saveGlobalSettings(settings);
+  assert.equal((await call('pinned', 'mdd-apply')).model, 'p/live');
+  delete settings.profiles.default.models['mdd-apply'];
+  saveGlobalSettings(settings);
+  assert.equal((await call('pinned', 'mdd-apply')).model, 'p/pre-policy#low');
+  assert.deepEqual(fake.agents.find(agent => agent.id === 'mdd-apply').model, Model.Ref.parse('p/startup#high'));
 });

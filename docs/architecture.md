@@ -18,7 +18,8 @@ y los lanzadores; `config/`, las preferencias; `integrations/`, las herramientas
 | Agentes | `assets/opencode/agents/` | Un archivo por actor con su rol. Al instalarse, cada marcador `<!-- mdd:include contracts/… -->` se reemplaza por el texto del contrato, así que cada agente instalado se lee completo por sí solo. |
 | Skills | `assets/opencode/skills/` | El orquestador resuelve las skills relevantes una vez por ejecución, anota sus rutas en el Scope y pasa a los actores el `SKILL.md` exacto. Las copias privadas de MDD son el último recurso. |
 | Comandos | `assets/opencode/commands/` | `/ship` corre en la sesión actual de OpenCode y carga `mdd-ship`. Es el pedido explícito de publicar solo ese cambio, sin abrir una ejecución; la skill define el procedimiento. |
-| Plugin | `src/opencode-plugin.ts` | Asigna modelos a los agentes MDD y valores por defecto a llamadas nuevas a `explore`/`general` desde el orquestador, agrega las preferencias (`mode`, `summary`), integra el aviso de contexto y el punto de control, y registra la única herramienta: `mdd_jd_inspect`, solo para los jueces. |
+| Plugin de servidor | `src/opencode-plugin.ts`, `src/session-profile.ts` | Aplica los modelos globales y de sesión, agrega las preferencias (`mode`, `summary`), integra el aviso de contexto y el punto de control, y registra la única herramienta: `mdd_jd_inspect`, solo para los jueces. |
+| Selector en la terminal | `src/opencode-tui.ts` | Registra `/mdd-profile` y la entrada de la paleta; consulta y cambia la selección mediante RPC al servidor. Se carga desde `plugins/mdd-profile/tui.ts`, separado de `plugins/mdd.ts`. |
 | Instalador y CLI | `src/cli.ts`, `src/setup.ts`, `src/install/`, `src/config/` | `mdd-ai setup`, `update`, `link`, `doctor`, `config` y `profile` de la versión activa. |
 | Gestor de versiones | `src/version-*.ts`, `src/versions/versions.ts` | `mdd-ai use` y `versions`, el asistente de versiones, el clon propio del origen, respaldos, caché y recuperación. Vive en `mdd/manager`, fuera del paquete instalado, y atiende `link`; `setup` y `update` abren primero el asistente y solo delegan en la versión activa si se conserva la actual; delega el resto sin cambios a la versión activa. Decisiones: [ADR 0001](adr/0001-git-tags-and-owned-clone.md), [0002](adr/0002-separate-version-manager.md), [0003](adr/0003-backup-and-replace-on-switch.md). |
 
@@ -98,13 +99,19 @@ nativos de OpenCode siguen siendo el límite real de lo que un agente puede hace
 
 ## Qué se aplica por código y qué es guía
 
-La asignación de modelos sigue siendo responsabilidad del plugin, no un motor de enrutamiento.
-`models` configura definiciones de agentes MDD; `subagentModels` es un mapa opcional por perfil
-solo para `explore` y `general`. Un hook nativo `execute.before` comprueba el agente llamador
-aportado por OpenCode (`mdd-orchestrator`) y el destino de la entrada estructurada de `subagent`.
-Solo agrega un modelo si la llamada es nueva y no tiene uno explícito; no cambia llamadas
-reanudadas, otras entradas, permisos ni definiciones nativas. La precedencia y el uso de perfiles
-están en [configuración](installation.md#modelos-de-subagentes-nativos).
+La configuración global sigue definiendo los modelos de los agentes MDD (`models`) y los valores
+por defecto para `explore` y `general` (`subagentModels`). El selector no reescribe esas
+definiciones: el servidor guarda el nombre del perfil en el almacenamiento del plugin de OpenCode,
+por ID de sesión principal. También guarda la referencia al último modelo aplicado para respetar
+un cambio manual confirmado. No copia el perfil ni escribe en el proyecto o `mdd.config.json`.
+
+Al elegir un perfil desde el inicio se crea la sesión con el modelo del orquestador. Para las
+sesiones con selección propia, el servidor vuelve a leer los modelos al admitir una solicitud del
+orquestador o antes de una llamada nueva de subagente. El hook `execute.before` comprueba el
+llamador (`mdd-orchestrator`), el destino estructurado y que no haya modelo explícito ni
+`sessionID` de reanudación. Los roles ausentes se resuelven uno por uno desde el perfil global;
+las preferencias y la política de contexto siguen siendo globales. Ver
+[perfil de sesión](installation.md#perfil-de-sesión).
 
 | Regla | Cómo se aplica |
 |---|---|

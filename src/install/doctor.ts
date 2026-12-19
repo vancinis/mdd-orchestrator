@@ -29,7 +29,11 @@ export async function doctor(cwd: string, integrationDeps: IntegrationDeps = {})
     'Usá Node 24.6 o posterior dentro de 24.x, o Node 26.4 o posterior dentro de 26.x.');
   check('installed-package', () => { installation = dirname(dirname(installedPlugin(root))); },
     'El prefijo global propio resuelve el plugin de MDD.', 'Ejecutá mdd-ai setup. Desde el código fuente: npm run setup.');
-  check('build', () => { for (const file of ['cli.js', 'opencode-plugin.js', 'judgment-day.js']) if (!fs.statSync(join(installation, 'dist', file)).isFile()) throw new Error(); },
+  check('build', () => {
+    for (const file of ['cli.js', 'opencode-plugin.js', 'opencode-tui.js', 'session-profile.js', 'session-profile-rpc.js', 'judgment-day.js']) {
+      if (!fs.statSync(join(installation, 'dist', file)).isFile()) throw new Error();
+    }
+  },
     'El build de MDD está presente.', 'Ejecutá npm run setup desde el checkout de origen para compilar y reinstalar.');
   check('dependencies', () => {
     const manifest = findPackageJSON('@opencode/plugin', join(installation, 'package.json'));
@@ -39,8 +43,8 @@ export async function doctor(cwd: string, integrationDeps: IntegrationDeps = {})
   }, 'Se encontró la dependencia @opencode/plugin.', 'Instalá las dependencias del paquete; no copies solo dist sin sus dependencias.');
   check('agents-and-skills', () => {
     for (const name of MDD_ASSETS) if (assetText(root, installedName(name)).digest !== installedAsset(installation, name).digest) throw new Error();
-  }, 'Todos los agentes, skills y comandos de MDD coinciden con el paquete instalado.',
-  'Ejecutá mdd-ai update. Si editaste a mano algún agente, skill o comando de MDD, reconcilialo antes.');
+  }, 'Los agentes, skills y comandos de MDD coinciden con el paquete instalado, al igual que el cargador TUI.',
+  'Ejecutá mdd-ai update. Si editaste a mano algún agente, skill o comando de MDD o su cargador TUI, reconcilialo antes.');
   check('loader', () => { if (assetText(root, LOADER_PATH).content !== LOADER_TEXT) throw new Error(); },
     'El cargador global del plugin está presente.', 'Ejecutá mdd-ai setup para instalar el cargador global.');
   try {

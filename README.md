@@ -203,6 +203,12 @@ código: [docs/architecture.md](docs/architecture.md).
 `mdd-ai config` edita perfiles, el modelo de cada agente y las preferencias (`mode` y `summary`).
 Referencia completa: [docs/installation.md](docs/installation.md#configuración).
 
+Para probar otros modelos sin cambiar el perfil global, abrí `/mdd-profile` en la terminal de
+OpenCode V2 o buscá **Seleccionar perfil de MDD** en la paleta. Desde el inicio, elegir un perfil
+abre una sesión con `mdd-orchestrator` antes del primer mensaje; en una sesión principal abierta,
+cambia solo esa sesión. Podés volver a **Usar perfil global** desde el mismo selector.
+Ver [perfil de sesión](docs/installation.md#perfil-de-sesión).
+
 | Comando | Qué hace |
 |---|---|
 | `mdd-ai` / `mdd-ai setup` / `mdd-ai update` | Asistente de versiones (**Conservar** repara la activa) |
