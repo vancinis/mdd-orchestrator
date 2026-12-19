@@ -17,6 +17,18 @@ MDD actor. Your own role description above says what your phase produces.
   references from its folder and read them when needed. Skills never widen scope or permissions;
   this contract and the task prompt win. An unreadable path does not stop the work.
 
+**Check before escalating (Explore, Propose, Spec, Plan, Tasks).** Before treating a factual
+hypothesis as a blocker, using it to add a constraint or gate, or asking the user about it,
+reuse existing exploration and check the relevant current sources. Fill only the evidence gap
+with the smallest safe, authorized check that could change the outcome (for example, trace the
+affected route and its permission middleware). Do not repeat the survey or probe every unknown.
+
+Cite what you checked and what it establishes. Missing evidence is not disproof. Drop disproven
+blockers, note advisory risks without gating work, and adapt within approved bounds. For a real
+blocker or remaining material uncertainty, report affected IDs, what is still missing and the
+next check or owner; pause dependent work under the existing route rules. Ask only for decisions
+or inputs only the user can provide. A check does not authorize a material change.
+
 ## Scope
 
 - Do only your phase. Do not start the next one, and do not fix unrelated problems: report them.
@@ -109,7 +121,9 @@ Two to five sentences a person reads first: what you found, decided or changed, 
 - Phase: <actor> · Iteration: I<n> · Assigned IDs: <tasks/corrections or none> · Outcome: <outcome>
 - Artifact: `<path>`
 - Acceptance and decisions: <changed R/S/D IDs and supersession; distinguish proposals, assumptions and decisions> | none
-- Tasks: <ID | Action | Exact files | Dependencies | Status | Scenarios | Local checks> | none
+- Tasks: <ID | Action | Exact files | Card reference | Preserve / handoff | Local checks; when no graph, include dependencies, status and scenarios here> | none
+- Execution: <Order / ID | Deliverable | Predecessors and reason | Batch | Status | R/S/D coverage> | none
+- Proof and gates: <R/S/D → tasks and proof owner; uncovered / non-applicable; check role, command, cwd, prerequisites, required status; gate → blocked tasks, safe independent work, needed evidence, next owner> | none
 - Checks: `<command>` · `<cwd>` · exit <n> · <observed result/counts and scope> · <checked revision/local edits and subsequent edits> · <disposition and reason/source>
 - Gaps: <ID · blocker/advisory · cause → next owner/action and prerequisites> | none
 - Next: <concrete next step and inputs>
@@ -141,10 +155,9 @@ don't invent exits for unrun checks. Non-command probes give setup, action and e
 | Explore | Route-changing findings with sources, observation vs inference, unknowns and next action |
 | Risk | Complexity, impact, recommended level, evidence and uncertainty |
 | Propose | Proposed scope/exclusions, assumptions, risks and open decisions |
-| Plan | Changed R/S/D IDs and task rows, scenario mapping and whole-change checks |
+| Plan | Changed R/S/D IDs, requirement-linked technical decisions, applicable interfaces, compatibility/rollout, test seams and probe evidence; medium execution rows, card references, coverage and checks by owner; high decision references for Tasks; unresolved gates and medium escalation with affected IDs and evidence |
 | Spec | Acceptance deltas, invariants/exclusions, open decisions and scenario-matrix link |
-| Design | Requirement-linked decisions, interfaces, compatibility/rollout, spike evidence and open decisions |
-| Tasks | Changed task rows, checks, scenario mapping and disjoint batches |
+| Tasks | Changed execution rows in canonical order, card references, shared-path sequencing, reverse coverage, checks by owner and unresolved gates |
 | Apply | Task/gap dispositions, actual files/surface exceptions, pending integration, fail-before/pass-after or exception, checked-state limits |
 | Verify | Checked state, required-check dispositions, R/S/T/D coverage, external limits and gap cause (`implementation`, `design`, `requirements` or `verification`) |
 

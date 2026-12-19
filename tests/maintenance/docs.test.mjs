@@ -83,6 +83,16 @@ test('relative links in the new documents resolve', () => {
   }
 });
 
+test('architecture and run-file example document the same ordered task handoff', () => {
+  const architecture = read('docs/architecture.md');
+  assert.match(architecture, /`task-graph\.md`.*?Plan.*?Tasks/);
+  const runFile = read('assets/opencode/contracts/run-file.md');
+  const example = runFile.split('## Plan\n')[1]?.split('## Log')[0] ?? '';
+  assert.match(example, /Order \/ ID.*?Predecessors and reason.*?Batch.*?R\/S\/D coverage/);
+  assert.match(example, /\| 1 \/ T1 \|.*?`src\/forms\/signup\.tsx`.*?`tests\/signup\.test\.ts`.*?B1.*?done/);
+  assert.match(example, /\| 2 \/ T2 \|.*?`src\/lib\/validation\.ts`.*?`tests\/signup\.test\.ts`.*?T1:.*?B2.*?pending/);
+});
+
 test('G4 the docs describe what the code does: cli.json migration, error 1 exceptions, retention and the probe contract', () => {
   const installation = read('docs/installation.md');
   assert.doesNotMatch(installation, /hace la migración sola/, 'no automatic-migration claim');
@@ -248,6 +258,20 @@ test('README and architecture document run state, context recovery and the read-
     }
     assert.match(text, /reescribe `## Now`/, `${path}: rewrite after compaction`);
     assert.doesNotMatch(text, /(?:resumen|marca)[^.]*\b(?:conserva|mantiene|restablece) la asociación/i);
+  }
+});
+
+test('current docs describe unified planning and the legacy model alias', () => {
+  const readme = read('README.md');
+  const architecture = read('docs/architecture.md');
+  const installation = read('docs/installation.md');
+  assert.match(readme, /explore` → `propose` → `spec` → `plan` → `tasks` → `apply` → `verify/);
+  assert.match(architecture, /explore → propose → spec → plan<br\/>→ tasks → apply → verify/);
+  assert.match(installation, /Roles con modelo configurable \(13\)/);
+  for (const doc of [readme, architecture, installation]) {
+    assert.match(doc, /`models\.mdd-design`/);
+    assert.match(doc, /`models\.mdd-plan`/);
+    assert.doesNotMatch(doc, /`mdd-design`/);
   }
 });
 
