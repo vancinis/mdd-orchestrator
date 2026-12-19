@@ -60,7 +60,8 @@ test('package dry-run includes runnable build and exact owned assets without pri
     assert.ok(!MDD_ASSETS.includes(file), `${file} must not be installed into host skills`);
   }
   const setupScripts = ['scripts/setup.mjs'];
-  for (const file of [...MDD_PACKAGED_ASSETS, ...setupScripts, 'dist/cli.js', 'dist/opencode-plugin.js', 'dist/judgment-day.js', 'dist/setup.js', 'dist/setup-ui.js', 'dist/doctor.js', 'dist/version-probe.js', 'package.json', 'README.md']) assert.ok(files.includes(file), file);
+  for (const file of [...MDD_PACKAGED_ASSETS, ...setupScripts, 'dist/cli.js', 'dist/opencode-plugin.js', 'dist/opencode-tui.js', 'dist/session-profile.js', 'dist/session-profile-rpc.js', 'dist/judgment-day.js', 'dist/setup.js', 'dist/setup-ui.js', 'dist/doctor.js', 'dist/version-probe.js', 'package.json', 'README.md']) assert.ok(files.includes(file), file);
+  assert.ok(files.includes('assets/opencode/plugins/mdd-profile/tui.ts'));
   assert.ok(files.every(file => file === 'package.json' || file === 'README.md' || MDD_PACKAGED_ASSETS.includes(file) || setupScripts.includes(file) || /^dist\/[^/]+\.(?:js|d\.ts)$/.test(file)), files.join('\n'));
   assert.ok(files.every(file => !/node_modules|\.mdd\/|mdd\.config\.json|\.env|^tests\/|^src\//.test(file)));
   const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
@@ -138,6 +139,9 @@ test('the current package also answers the probe contract', () => {
   const managed = probe('.', 'assets').json.files;
   assert.deepEqual(packaged, [...MDD_PACKAGED_ASSETS]);
   assert.ok(managed.some(file => file.path === LOADER_PATH));
+  assert.equal(managed.find(file => file.path === 'plugins/mdd-profile/tui.ts')?.content.trim(),
+    "export { default } from '../../mdd/node_modules/my-driven-development/dist/opencode-tui.js';");
+  assert.deepEqual(probe('.', 'manager').json, { revision: 2 });
   for (const name of PRIVATE_SKILLS) assert.ok(packaged.includes(`assets/opencode/${name}`), name);
   for (const dir of new Set(PRIVATE_SKILLS.map(name => name.split('/').slice(0, 2).join('/')))) {
     assert.ok(!managed.some(file => file.path.startsWith(`${dir}/`)), `${dir} must not be offered to the switch as a host asset`);

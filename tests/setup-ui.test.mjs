@@ -173,6 +173,12 @@ test('update refuses without an installed package and writes nothing', async t =
 });
 test('update of a matching package reports that everything is up to date', async t => {
   const root = fixture(t); initProject(root, true);
+  const loader = join(root, 'plugins/mdd-profile/tui.ts');
+  const bytes = fs.readFileSync(loader);
+  fs.unlinkSync(loader);
+  assert.equal(await runSetupUI(root, ui(['apply']), noInstall, { mode: 'update' }), 'ready');
+  assert.deepEqual(fs.readFileSync(loader), bytes, 'update restores the managed TUI loader');
+  assert.equal(fs.existsSync(join(root, TUI_CONFIG_PATH)), false);
   const io = ui(['apply']);
   assert.equal(await runSetupUI(root, io, noInstall, { mode: 'update' }), 'ready');
   assert.match(io.output.join(''), /al día: coincide con el paquete de origen/);
