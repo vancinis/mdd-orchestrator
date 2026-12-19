@@ -2,24 +2,24 @@ import fs from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { isAbsolute, join, resolve } from 'node:path';
-import { Cancelled, ask, choose, createTerminalIO, heading, note, rows } from './tui.js';
-import type { ConfigIO } from './tui.js';
-import { ValidationError } from './validation.js';
-import { COMMAND, commandPlan, registerPath } from './command-link.js';
+import { Cancelled, ask, choose, createTerminalIO, heading, note, rows } from './shared/tui.js';
+import type { ConfigIO } from './shared/tui.js';
+import { ValidationError } from './shared/validation.js';
+import { COMMAND, commandPlan, registerPath } from './install/command-link.js';
 import { gitExecutable } from './judgment-day.js';
-import { installationPaths } from './installation-paths.js';
-import { acquireLock, identityLabel, readJournal, readLockOwner, readState, recordReleases, VersionStoreError } from './version-store.js';
-import type { Identity, LockHandle, VersionState } from './version-store.js';
+import { installationPaths } from './install/installation-paths.js';
+import { acquireLock, identityLabel, readJournal, readLockOwner, readState, recordReleases, VersionStoreError } from './versions/version-store.js';
+import type { Identity, LockHandle, VersionState } from './versions/version-store.js';
 import {
   DEV_NOTES, DOCTOR_TIMEOUT_MS, SourceError, discover, ensureLayout, firstSeen, notesFor, prepareDev, prepareRelease, readCache, resolveAlias, resolveExact,
   showAt, sourcePaths,
-} from './version-source.js';
-import type { Discovery, ObservedTag, SourceDeps, SourcePaths } from './version-source.js';
-import { SwitchError, formatSwitchResult, installedPackageDigest, isAlreadyActive, recover, switchTo } from './version-switch.js';
-import type { SwitchDeps, SwitchPlan, SwitchTarget } from './version-switch.js';
+} from './versions/version-source.js';
+import type { Discovery, ObservedTag, SourceDeps, SourcePaths } from './versions/version-source.js';
+import { SwitchError, formatSwitchResult, installedPackageDigest, isAlreadyActive, recover, switchTo } from './versions/version-switch.js';
+import type { SwitchDeps, SwitchPlan, SwitchTarget } from './versions/version-switch.js';
 import { ensureRouting, readCurrent, recoveryCommand } from './version-manager.js';
 import type { ManagerCurrent, ManagerPaths } from './version-manager.js';
-import { channelOf, compareVersions, parseReleaseTag } from './versions.js';
+import { channelOf, compareVersions, parseReleaseTag } from './versions/versions.js';
 
 /**
  * Router of the version manager (`mdd/manager/entry.mjs` calls `main(argv)`).

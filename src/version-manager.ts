@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
-import { join } from 'node:path';
-import { atomicWrite, commandPlan, launcherKind, writeEntry, writeLaunchers, type LauncherFile } from './command-link.js';
-import { installationPaths } from './installation-paths.js';
-import { retryTransient } from './local-files.js';
-import { scopedPath } from './safe-paths.js';
+import { dirname, join } from 'node:path';
+import { atomicWrite, commandPlan, launcherKind, writeEntry, writeLaunchers, type LauncherFile } from './install/command-link.js';
+import { installationPaths } from './install/installation-paths.js';
+import { retryTransient } from './shared/local-files.js';
+import { builtFiles, scopedPath } from './shared/safe-paths.js';
 
 /**
  * Identity and installation of the version manager. This module has no side effects at import time:
@@ -13,7 +13,7 @@ import { scopedPath } from './safe-paths.js';
  */
 
 /** Monotonic integer. A manager is replaced only by a strictly higher revision (forward-only, DD5). */
-export const MANAGER_REVISION = 1;
+export const MANAGER_REVISION = 2;
 
 export type ManagerPaths = ReturnType<typeof installationPaths>;
 export type ManagerSource = 'checkout' | 'release';
@@ -58,13 +58,11 @@ export function managerHealthy(current: ManagerCurrent | undefined, paths: Manag
   } catch { return false; }
 }
 
-/** The compiled files a manager revision consists of: top-level `*.js` of a package `dist` (no `.d.ts`, no maps). */
+/** Preserve relative imports in the independent manager copy. */
 function distFiles(distDir: string): { name: string; bytes: Buffer }[] {
-  const files = fs.readdirSync(distDir, { withFileTypes: true })
-    .filter(entry => entry.isFile() && !entry.isSymbolicLink() && /^[A-Za-z0-9._-]+\.js$/.test(entry.name))
-    .map(entry => entry.name).sort();
+  const files = builtFiles(distDir).filter(name => name.endsWith('.js'));
   return files.map(name => {
-    const path = join(distDir, name);
+    const path = scopedPath(distDir, name);
     if (fs.statSync(path).size > MANAGER_FILE_MAX) throw new ManagerError(`El archivo ${name} del gestor es demasiado grande.`);
     return { name, bytes: fs.readFileSync(path) };
   });
@@ -110,14 +108,18 @@ export function installManager(distDir: string, meta: ManagerMeta, paths: Manage
   scopedPath(paths.ownedRoot, paths.managerRoot, true);
   const finalDir = join(paths.managerRoot, dir);
   const complete = (): boolean => files.every(file => {
-    try { return fs.readFileSync(join(finalDir, 'dist', file.name)).equals(file.bytes); } catch { return false; }
+    try { return fs.readFileSync(scopedPath(finalDir, `dist/${file.name}`)).equals(file.bytes); } catch { return false; }
   });
   if (fs.existsSync(finalDir) && !complete()) fs.rmSync(finalDir, { recursive: true, force: true });
   if (!fs.existsSync(finalDir)) {
     const temporary = join(paths.managerRoot, `${dir}.tmp-${randomBytes(4).toString('hex')}`);
     try {
       fs.mkdirSync(join(temporary, 'dist'), { recursive: true, mode: 0o700 });
-      for (const file of files) fs.writeFileSync(join(temporary, 'dist', file.name), file.bytes, { mode: 0o600 });
+      for (const file of files) {
+        const path = scopedPath(temporary, `dist/${file.name}`);
+        fs.mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+        fs.writeFileSync(path, file.bytes, { mode: 0o600 });
+      }
       fs.writeFileSync(join(temporary, 'package.json'), '{"private":true,"type":"module"}\n', { mode: 0o600 });
       retryTransient(() => fs.renameSync(temporary, finalDir));
     } catch (error) {

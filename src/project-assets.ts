@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { scopedPath } from './safe-paths.js';
+import { scopedPath } from './shared/safe-paths.js';
 import { MODEL_ROLES, agentFor } from './settings.js';
 
 export const PACKAGE_ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -25,6 +25,7 @@ export const MDD_ASSETS = Object.freeze([
   'assets/opencode/skills/mdd-explain/SKILL.md', 'assets/opencode/skills/mdd-explain/assets/template.html',
   'assets/opencode/skills/mdd-explain/references/authoring.md',
   'assets/opencode/skills/mdd-ship/SKILL.md', 'assets/opencode/commands/ship.md',
+  'assets/opencode/plugins/mdd-profile/tui.ts',
 ]);
 
 // These skill IDs can already belong to the user. Keep even identical copies out of host ownership.

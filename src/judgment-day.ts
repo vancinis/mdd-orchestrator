@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { accessSync, constants, realpathSync, statSync } from 'node:fs';
 import { delimiter, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { objectWithKeys } from './validation.js';
+import { objectWithKeys } from './shared/validation.js';
 
 export const JD_JUDGES = Object.freeze(['mdd-jd-judge-a', 'mdd-jd-judge-b'] as const);
 export const JD_INSPECT = 'mdd_jd_inspect';

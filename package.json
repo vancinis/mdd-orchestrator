@@ -1,6 +1,6 @@
 {
   "name": "my-driven-development",
-  "version": "0.13.0",
+  "version": "0.14.1",
   "private": true,
   "description": "OpenCode agents and contracts for planned, tracked and verified development",
   "type": "module",
@@ -12,8 +12,8 @@
     "./opencode-plugin": "./dist/opencode-plugin.js"
   },
   "files": [
-    "dist/*.js",
-    "dist/*.d.ts",
+    "dist/**/*.js",
+    "dist/**/*.d.ts",
     "scripts/setup.mjs",
     "assets/opencode",
     "README.md"
@@ -25,7 +25,7 @@
     "typecheck": "tsc --noEmit",
     "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
     "build": "npm run clean && tsc",
-    "test": "npm run build && node --import ./tests/isolate-home.mjs --test tests/*.test.mjs",
+    "test": "npm run build && node --import ./tests/isolate-home.mjs --test \"tests/**/*.test.mjs\"",
     "test:fast": "node scripts/test-selection.mjs fast",
     "test:integration": "node scripts/test-selection.mjs integration",
     "eval:contracts": "node scripts/eval-contracts.mjs",

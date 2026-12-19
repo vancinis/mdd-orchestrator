@@ -64,7 +64,7 @@ export async function prepareAgents(scenario, load) {
   try {
     [assets, policy, { activeProfile: profileOf }, { loadGlobalSettings: loadSettings }] = await Promise.all([
       import('../dist/project-assets.js'), import('../dist/opencode-plugin.js'),
-      import('../dist/settings.js'), import('../dist/global-settings.js'),
+      import('../dist/settings.js'), import('../dist/config/global-settings.js'),
     ]);
   } catch { infra('build'); }
   let settings, profile;
