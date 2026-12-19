@@ -4,6 +4,24 @@ Las versiones de MDD se publican como etiquetas Git `v<versión>`. Las entradas 
 `npm run release -- <versión>` a partir de Conventional Commits; no las edites a mano dentro de un
 commit de release. Más información en [docs/installation.md](docs/installation.md#versiones-y-releases-mantenimiento).
 
+## [0.14.1] - 2026-12-19
+
+Estable · cambios desde `v0.14.0` (intervalo `v0.14.0..06eb610`, 2 commits).
+
+### Otros cambios
+- group sources and tests by responsibility (`1611ba3`)
+
+## [0.14.0] - 2026-12-19
+
+Estable · cambios desde `v0.13.0` (intervalo `v0.13.0..3cfdc72`, 3 commits).
+
+### Funcionalidades
+- **opencode:** select model profiles per session (`42b943f`)
+- **setup:** manage the profile selector across version switches (`c03ab07`)
+
+### Otros cambios
+- explain session profile selection and model precedence (`959fa4a`)
+
 ## [0.13.0] - 2026-12-18
 
 Estable · cambios desde `v0.12.0` (intervalo `v0.12.0..5f74f92`, 10 commits).

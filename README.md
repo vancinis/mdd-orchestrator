@@ -205,6 +205,12 @@ El alias obsoleto `models.mdd-design` se lee como `models.mdd-plan` si falta est
 no cambia el archivo y el guardado desde MDD usa solo los roles actuales.
 Referencia completa: [docs/installation.md](docs/installation.md#configuración).
 
+Para probar otros modelos sin cambiar el perfil global, abrí `/mdd-profile` en la terminal de
+OpenCode V2 o buscá **Seleccionar perfil de MDD** en la paleta. Desde el inicio, elegir un perfil
+abre una sesión con `mdd-orchestrator` antes del primer mensaje; en una sesión principal abierta,
+cambia solo esa sesión. Podés volver a **Usar perfil global** desde el mismo selector.
+Ver [perfil de sesión](docs/installation.md#perfil-de-sesión).
+
 | Comando | Qué hace |
 |---|---|
 | `mdd-ai` / `mdd-ai setup` / `mdd-ai update` | Asistente de versiones (**Conservar** repara la activa) |
@@ -237,7 +243,7 @@ Referencia completa: [docs/installation.md](docs/installation.md#configuración)
 ```powershell
 npm ci --ignore-scripts
 npm run typecheck
-npm test                  # limpia dist/, compila y corre tests/*.test.mjs
+npm test                  # limpia dist/, compila y corre tests/**/*.test.mjs
 ```
 
 `npm test` aísla HOME, XDG y APPDATA en un directorio temporal y no ejecuta inferencia.

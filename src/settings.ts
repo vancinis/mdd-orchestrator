@@ -1,5 +1,5 @@
-import { LocalFiles } from './local-files.js';
-import { objectWithKeys, ValidationError } from './validation.js';
+import { LocalFiles } from './shared/local-files.js';
+import { objectWithKeys, ValidationError } from './shared/validation.js';
 
 /** Installed MDD agents with per-profile models. `orchestrator` maps to `mdd-orchestrator`. */
 export const MODEL_ROLES = Object.freeze([

@@ -22,7 +22,7 @@ export class Refusal extends Error {
   constructor(message, code = 2) { super(message); this.code = code; }
 }
 
-// Same grammar and order as src/versions.ts (kept in sync by hand; the script cannot import dist/).
+// Same grammar and order as src/versions/versions.ts (kept in sync by hand; the script cannot import dist/).
 export function parseVersion(text) {
   const match = GRAMMAR.exec(String(text).replace(/^v/, ''));
   if (!match) return undefined;
