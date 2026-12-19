@@ -14,8 +14,13 @@ npm run typecheck
 npm test
 ```
 
-`npm test` limpia `dist/`, compila y ejecuta `tests/*.test.mjs` con el entorno de usuario aislado.
+`npm test` limpia `dist/`, compila y ejecuta `tests/**/*.test.mjs` con el entorno de usuario aislado.
 Sigue siendo la validación completa obligatoria en CI y antes de publicar.
+
+Las pruebas se agrupan en `config/`, `install/`, `integrations/`, `plugin/`, `versions/`,
+`release/` y `maintenance/`. Los auxiliares comunes quedan en la raíz de `tests/`.
+Ninguna prueba ejecuta Git. Se comprueban las reglas de selección y publicación con datos
+locales, pero no se reproducen repositorios, etiquetas históricas ni operaciones remotas.
 
 ### Iterar sin recompilar en cada ejecución
 
@@ -26,7 +31,7 @@ locales usan ese build y aíslan el entorno de usuario:
 | Comando | Qué ejecuta |
 |---|---|
 | `npm run test:fast` | Seis archivos: `context-notice`, `docs`, `explain-skill`, `ship-skill`, `tui` y `workflows`. No recompila ni permite procesos hijos, así que las pruebas no pueden ejecutar Git ni lanzar otro npm. |
-| `npm run test:integration` | El resto de `tests/*.test.mjs`, incluidos los archivos de prueba nuevos por defecto. Permite procesos hijos y tampoco recompila. |
+| `npm run test:integration` | El resto de `tests/**/*.test.mjs`, incluidos los archivos de prueba nuevos por defecto. Permite procesos hijos y tampoco recompila. |
 
 La restricción de `test:fast` detecta dependencias de procesos hijos; no es un sandbox de
 seguridad. Ninguna de las rutas sustituye a `npm test` ni comprueba si `dist/` está actualizado.
@@ -35,8 +40,8 @@ Para iterar sobre archivos concretos, usá el mismo `dist/` actualizado y conser
 de aislamiento:
 
 ```powershell
-node --import ./tests/isolate-home.mjs --test tests/docs.test.mjs tests/pack.test.mjs
-node --import ./tests/isolate-home.mjs --test tests/contract-evals.test.mjs
+node --import ./tests/isolate-home.mjs --test tests/maintenance/docs.test.mjs tests/install/pack.test.mjs
+node --import ./tests/isolate-home.mjs --test tests/maintenance/contract-evals.test.mjs
 ```
 
 Las pruebas del evaluador sin inferencia usan evidencia controlada. No miden el cumplimiento de
