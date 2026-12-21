@@ -4,6 +4,19 @@ Las versiones de MDD se publican como etiquetas Git `v<versión>`. Las entradas 
 `npm run release -- <versión>` a partir de Conventional Commits; no las edites a mano dentro de un
 commit de release. Más información en [docs/installation.md](docs/installation.md#versiones-y-releases-mantenimiento).
 
+## [1.0.0] - 2026-12-21
+
+Estable · cambios desde `v0.14.1` (intervalo `v0.14.1..e0ddcd1`, 3 commits).
+
+### Cambios incompatibles
+- **planning:** mdd-design ya no se instala como actor independiente; las rutas high usan mdd-plan. Los modelos mdd-design existentes se aceptan como alias y los artefactos Design históricos siguen siendo válidos. (`f6ba7e0`)
+
+### Funcionalidades
+- **planning:** share a structured task graph (`4b9efc2`)
+
+### Correcciones
+- **planning:** check local facts before escalating blockers (`4bac4ae`)
+
 ## [0.14.1] - 2026-12-19
 
 Estable · cambios desde `v0.14.0` (intervalo `v0.14.0..06eb610`, 2 commits).
