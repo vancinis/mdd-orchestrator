@@ -31,6 +31,19 @@ const noCatalog = { models: () => ({ status: 'unavailable', reason: 'catálogo n
 const catalog = (models, variants = {}) => ({ models: () => ({ status: 'ok', models }), variants: () => ({ status: 'ok', variants }) });
 const sample = ['openai/gpt-a', 'openai/gpt-b', 'zai/glm-1'];
 
+test('the editor shows the migrated Plan model and saves without a Design role', async t => {
+  const root = fixture(t);
+  const target = join(root, 'mdd.config.json');
+  const input = defaultSettings();
+  input.profiles.default.models = { 'mdd-design': 'provider/legacy#high' };
+  writeFileSync(target, JSON.stringify(input));
+  const script = scripted(['2', ...MODEL_ROLES.map(() => ''), SAVE]);
+  assert.equal(await runConfigUI(root, script.io, noCatalog), 'saved');
+  assert.match(script.output.join(''), /mdd-plan[^\r\n]*provider\/legacy#high/);
+  assert.doesNotMatch(script.output.join(''), /mdd-design/);
+  assert.deepEqual(JSON.parse(readFileSync(target, 'utf8')).profiles.default.models, { 'mdd-plan': 'provider/legacy#high' });
+});
+
 function assertSpawn(result, started) {
   const token = value => typeof value === 'string' && /^[A-Z_0-9]{1,40}$/.test(value) ? value : null;
   const diagnostic = `config UI elapsedMs=${Math.round(performance.now() - started)} code=${token(result.error?.code)} status=${Number.isInteger(result.status) ? result.status : null} signal=${token(result.signal)}`;
