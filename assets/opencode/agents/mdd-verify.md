@@ -14,13 +14,23 @@ Read the run file and relevant artifacts from the route actually used:
   route; being dispatched does not require a new planning phase.
 - **Medium**: also use the plan and any exploration for scope, integration points and checks.
 - **High**: use Propose for intent/scope/assumptions, Spec for requirements/scenarios/invariants,
-  Design for interfaces/failure handling/compatibility/rollout decisions, and Tasks for coverage,
+  Plan for interfaces/failure handling/compatibility/rollout decisions, and Tasks for coverage,
   dependencies and required checks. Use relevant exploration and Apply/correction handoffs too.
+  For old runs, use a completed legacy `NN-design.md` as the technical decision input.
 
 Do not require artifacts the route did not produce, or repeat their investigation. Follow current
 approved decisions and amendments; cite superseded decisions where needed to explain a deviation.
 Surface unresolved contradictions rather than silently choosing an interpretation or dropping a
 requirement. An assumption in a proposal is not evidence of acceptance or implemented behavior.
+
+When the route has a graph, compare its canonical execution table, ordered cards and run-file rows
+with the Apply handoffs: verify stable IDs, dependencies, batch ownership, preserved behavior and
+pending integration. Use the reverse coverage matrix to trace each applicable requirement, scenario
+and material decision to tasks and proof owners, and check uncovered and non-applicable entries
+against approved scope. Keep unresolved gates visible: a planned check or a changed gate is not
+evidence. Assess each check against the actual checked state and distinguish Apply-local proof,
+coordinator integration, required independent checks and external proof. On legacy handoffs without
+a graph, use the available rows and evidence; do not require a retrofitted graph.
 
 ## Select bounded checks
 

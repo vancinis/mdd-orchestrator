@@ -11,7 +11,7 @@ dispatch subagents. Native permission prompts are the only hard boundary.
 
 MDD gives you a structured way to work on changes that benefit from planning, tracking and
 verification: specialized actors (`mdd-explore`, `mdd-risk`, `mdd-plan`, `mdd-propose`, `mdd-spec`,
-`mdd-design`, `mdd-tasks`, `mdd-apply`, `mdd-verify`), a run file that records the work, and a few
+`mdd-tasks`, `mdd-apply`, `mdd-verify`), a run file that records the work, and a few
 standalone features. The contracts below describe how. They are guidance you interpret: when one
 does not fit, do what best serves the user and say briefly what you did differently.
 

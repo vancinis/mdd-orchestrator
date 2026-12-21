@@ -14,7 +14,7 @@ y los lanzadores; `config/`, las preferencias; `integrations/`, las herramientas
 
 | Componente | Dónde está | Qué hace |
 |---|---|---|
-| Contratos | `assets/opencode/contracts/` | Las guías: el flujo de trabajo (`workflow.md`), el formato del archivo de ejecución (`run-file.md`) y las reglas comunes de los actores (`actor.md`). |
+| Contratos | `assets/opencode/contracts/` | Las guías: el flujo de trabajo (`workflow.md`), el formato del archivo de ejecución (`run-file.md`), las reglas comunes de los actores (`actor.md`) y el grafo compartido de tareas (`task-graph.md`) para Plan en medium y Tasks en high. |
 | Agentes | `assets/opencode/agents/` | Un archivo por actor con su rol. Al instalarse, cada marcador `<!-- mdd:include contracts/… -->` se reemplaza por el texto del contrato, así que cada agente instalado se lee completo por sí solo. |
 | Skills | `assets/opencode/skills/` | El orquestador resuelve las skills relevantes una vez por ejecución, anota sus rutas en el Scope y pasa a los actores el `SKILL.md` exacto. Las copias privadas de MDD son el último recurso. |
 | Comandos | `assets/opencode/commands/` | `/ship` corre en la sesión actual de OpenCode y carga `mdd-ship`. Es el pedido explícito de publicar solo ese cambio, sin abrir una ejecución; la skill define el procedimiento. |
@@ -28,7 +28,7 @@ flowchart LR
   U([Usuario]) --> O["mdd-orchestrator<br/>agente primario"]
   O -->|"lee"| C["Contratos<br/>(dentro de su prompt)"]
   O -->|"crea y actualiza"| R[(".mdd/runs/&lt;id&gt;.md")]
-  O -->|"subagente"| A["Actores<br/>explore · risk · plan · propose<br/>spec · design · tasks · apply · verify"]
+  O -->|"subagente"| A["Actores<br/>explore · risk · plan · propose<br/>spec · tasks · apply · verify"]
   A -->|"escriben su artefacto"| D[(".mdd/runs/&lt;id&gt;/NN-actor.md")]
   A -->|"reporte corto con Record"| O
   O -->|"Judgment Day"| J["Jueces A y B"]
@@ -99,6 +99,11 @@ nativos de OpenCode siguen siendo el límite real de lo que un agente puede hace
 
 ## Qué se aplica por código y qué es guía
 
+La asignación de modelos sigue siendo responsabilidad del plugin, no un motor de enrutamiento.
+`models` configura los 13 roles actuales de MDD. Al cargar, `models.mdd-design` funciona como
+alias obsoleto de `models.mdd-plan` solo si falta la clave actual. Se validan ambas claves si
+están presentes. La lectura no escribe el archivo y el guardado conserva solo roles actuales.
+
 La configuración global sigue definiendo los modelos de los agentes MDD (`models`) y los valores
 por defecto para `explore` y `general` (`subagentModels`). El selector no reescribe esas
 definiciones: el servidor guarda el nombre del perfil en el almacenamiento del plugin de OpenCode,
@@ -143,7 +148,7 @@ flowchart TD
   DEC -- Sí --> LVL{"Nivel"}
   LVL -- low --> L["apply → checks"]
   LVL -- medium --> M["explore → plan → apply → verify"]
-  LVL -- high --> H["explore → propose → spec → design<br/>→ tasks → apply → verify"]
+  LVL -- high --> H["explore → propose → spec → plan<br/>→ tasks → apply → verify"]
   L --> V{"¿Verificado?"}
   M --> V
   H --> V

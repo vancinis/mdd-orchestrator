@@ -5,7 +5,7 @@ import { setImmediate } from 'node:timers/promises';
 import { test } from 'node:test';
 import { Model } from '@opencode/plugin';
 import plugin, { applyAgentPolicy, applySubagentModelPolicy, COORDINATOR, preferencesLine, startupSettings } from '../../dist/opencode-plugin.js';
-import { defaultSettings } from '../../dist/settings.js';
+import { defaultSettings, parseSettings } from '../../dist/settings.js';
 import { saveGlobalSettings } from '../../dist/config/global-settings.js';
 import { isolateHome } from '../helpers.mjs';
 
@@ -43,6 +43,20 @@ test('roles without a configured model keep the native model', () => {
   const agent = draft('mdd-apply', { model: 'native' });
   applyAgentPolicy(agent, defaultSettings());
   assert.equal(agent.model, 'native');
+});
+
+test('the active legacy profile configures Plan and not a residual Design agent', () => {
+  const input = defaultSettings();
+  input.profiles.default.models = { 'mdd-plan': 'prov/default' };
+  input.profiles.work = { models: { 'mdd-design': 'prov/legacy#high' }, answers: {} };
+  input.activeProfile = 'work';
+  const settings = parseSettings(input);
+  const plan = draft('mdd-plan', { model: 'native' });
+  const design = draft('mdd-design', { model: 'native' });
+  applyAgentPolicy(plan, settings);
+  applyAgentPolicy(design, settings);
+  assert.deepEqual(plan.model, Model.Ref.parse('prov/legacy#high'));
+  assert.equal(design.model, 'native');
 });
 
 test('judges are locked to the inspection tool and every other agent is denied it', () => {

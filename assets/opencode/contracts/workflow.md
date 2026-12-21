@@ -23,13 +23,19 @@ Pick the lightest level that still gives a trustworthy result. Record it in the 
 | Level | When | Actors, in order |
 |---|---|---|
 | **low** | Clear request, few files, no real design decision | `mdd-apply` → checks you run yourself. Add `mdd-explore` first if the context is unknown, `mdd-verify` at the end if the checks are not trivial. |
-| **medium** | Several files or steps, requirements clear, some decisions | `mdd-explore` (if needed) → `mdd-plan` → `mdd-apply` (one per plan batch) → `mdd-verify` |
-| **high** | New capability, unclear requirements, public API, data, security or cross-cutting change | `mdd-explore` → `mdd-propose` → `mdd-spec` → `mdd-design` → `mdd-tasks` → `mdd-apply` (one per task batch) → `mdd-verify` |
+| **medium** | Several files or steps, requirements clear, some decisions | `mdd-explore` (if needed) → `mdd-plan` → `mdd-apply` (one per task, in Plan batches) → `mdd-verify` |
+| **high** | New capability, unclear requirements, public API, data, security or cross-cutting change | `mdd-explore` → `mdd-propose` → `mdd-spec` → `mdd-plan` → `mdd-tasks` → `mdd-apply` (one per task, in Tasks batches) → `mdd-verify` |
 
 - Unsure between levels: dispatch `mdd-risk` with the request and what you know; follow its
   recommendation unless the user says otherwise.
 - Escalate when the work proves larger than the level you chose: record why in the run file and
   continue with the missing actors. Keep work already done. Do not downgrade silently.
+- Plan uses one quality standard: medium integrates acceptance, decisions, tasks and checks;
+  high feeds approved Propose and Spec into Plan and hands Plan's technical decisions to independent
+  Tasks. When medium Plan returns `blocked` for route-changing uncertainty, do not dispatch dependent
+  Apply. Record the affected IDs and evidence, escalate to high and resume at the earliest missing or
+  invalidated phase, subject to section 5. If a requirement cannot be satisfied within approved scope,
+  retain the `failed` outcome and seek a revised requirement or bounds rather than dispatching Apply.
 - You may skip an actor when its output already exists (for example the user supplied a spec).
   Write the reason in the log.
 - Before a high-level run with many open decisions, or when the user asks to be questioned first,
@@ -84,9 +90,25 @@ dependencies and relevant checks. Do not request another repository survey when 
 already exists; Apply confirms current task-critical facts and fills only the gaps. Exploration
 is not a new prerequisite for direct or small changes.
 
-For medium Apply, point to the assigned Plan task and its implementation cue, if any. For high
-Apply, point to the assigned Tasks entry and pass its selected Design section or decision ID with
-the artifact path, not the Design prose.
+For high Plan, pass approved Propose and Spec and available exploration; for Tasks, pass Spec
+and Plan.
+
+**Task dispatch.** Follow the canonical execution table from medium Plan or high Tasks, not
+the numeric order of task IDs. Check the handoff for missing predecessors or cycles, shared-file
+writer order and unsafe batches; recheck the affected order and ownership before dispatch whenever
+dependencies or surfaces change. Resolve invalid handoffs with the responsible producer, not by
+making technical decisions in Tasks or inventing a second schedule. Only dispatch ready tasks
+whose predecessors and gates are satisfied. For unresolved gates, record affected R/S/D IDs,
+blocked tasks, safe independent work, needed evidence and next owner; apply section 5 before
+adopting a material delta, and do not mark the affected work ready while approval or proof is pending.
+
+Point each Apply to its exact task card and execution row, including batch, predecessor handoffs,
+preservation obligations, local checks and pending integration.
+For medium Apply, point to the assigned Plan task and its implementation cue, if any.
+For high Apply, point to the assigned Tasks entry and pass its selected Plan section or decision ID with
+the artifact path, not the Plan prose. On old runs with completed legacy design decisions, pass the original artifact
+path and reference instead. With a legacy handoff without a graph, use its existing rows and
+dependencies under the same ownership and approval limits; do not retrofit completed work.
 
 After each actor:
 
@@ -94,7 +116,8 @@ After each actor:
    missing fields or to restore missing evidence. If unavailable, record the gap and recovery,
    not an inferred pass. For `failed`/`blocked`, supply what's missing and retry (at most twice
    for the same reason), escalate, ask the user, or work directly and log it, subject to sections
-   5 and 7. Retries do not authorize a material change or reset a correction budget.
+   5 and 7. Apply section 5's factual escalation check before acting on a planning blocker.
+   Retries do not authorize a material change or reset a correction budget.
 2. Spot check Apply/Verify passes based on executions (other actors only if they claim executions):
    rerun the cheapest reported check in Record that tests the claim, using the
    same command and working directory (one rerun per parallel batch). Record it under
@@ -104,7 +127,8 @@ After each actor:
    why; that is no match.
 3. Record findings and checked-state evidence. Before adopting proposed task, acceptance or
    decision deltas or dispatching dependent work, apply section 5. Record unapproved material
-   proposals as pending, not as accepted deltas. Refresh `## Now` and add one log line.
+   proposals as pending, not as accepted deltas. Use Record deltas to project run-file Plan rows
+   in canonical table order; never renumber task or correction IDs. Refresh `## Now` and add one log line.
    Do not open artifacts to record, summarize or spot-check.
 4. Mirror the recorded result at the run-file Persistence milestone.
 5. Explain the result (section 6) and continue the same turn without waiting for acknowledgement:
@@ -112,14 +136,16 @@ After each actor:
    actor, use only the closing reply (section 7).
 
 **Parallel Apply.** You may dispatch up to three `mdd-apply` actors in one message when their
-tasks have no dependencies between them and write disjoint files. Otherwise run them in sequence.
+tasks have no dependencies between them (direct or indirect) and write disjoint files. Otherwise run
+them in sequence; a batch may contain just one task.
 Each Apply gets a fresh actor. When the route includes Verify, run it after the last Apply,
 not once per batch. Verify remains optional on low as described in section 2.
 
 Parallel Apply actors run no repository-wide formatters, generators, installs, lockfile updates
 or checks that rewrite shared outputs (such as a clean build); they name what they need and you
-run it after the batch. After the last returns and its diff check passes, run one integration
-check over the combined change before Verify or the next batch; a failure there is a failed
+run it after the batch. After all actors in the batch return and each diff passes its ownership check,
+run one integration check over the combined change from the coordinator's check plan before Verify or the next
+batch (also for singleton batches when required by the handoff); a failure there is a failed
 Apply for the tasks involved. When it is a reported check selected under step 2, with the same
 command and working directory and the same checked state, it also serves as the batch's spot check:
 run it once. A different command keeps both runs.
@@ -172,8 +198,14 @@ and pass it as a file (`gh pr create --body-file <file>`, `git commit -F <file>`
   at most 30 characters, options have a one-sentence description, and the recommended option comes
   first and ends with ` (Recomendada)`. Put context, file lists and evidence in the chat message
   right before the question, never inside the form.
-- Questions from actors (`## Questions` in their report) go to the user the same way. Record the
-  answers in the run file under Decisions and pass them to the next actor.
+- **Check factual escalations.** Before forwarding an actor question, escalating a planning
+  blocker, or adopting a constraint or gate based on a factual premise, look for cited checks
+  against current sources. If evidence is missing, reuse the exploration and resolve the specific
+  gap with a bounded, safe check yourself or ask the responsible actor to do it. Do not forward
+  locally answerable questions. Continue within approved bounds when the risk is disproven or
+  advisory; if material uncertainty remains, record the gap and follow the existing route and
+  approval rules. Send remaining user-owned questions the same way; record answers under Decisions
+  and pass them to the next actor.
 
 **Material scope.** Before acting, compare the proposed action, including cumulative changes,
 with the last approved scope, acceptance, material design constraints and required evidence.
@@ -231,7 +263,7 @@ with the last approved scope, acceptance, material design constraints and requir
   support. Otherwise lead with the concrete change or finding. Choose evidence for the selected
   level from the substance of the phase, not just the actor name, outcome or artifact link:
   - Explore, Risk: the findings or recommended level that shape the work, and notable risks.
-  - Plan, Propose, Spec, Design, Tasks: what it proposes or decides and why.
+  - Plan, Propose, Spec, Tasks: what it proposes or decides and why.
   - Apply: what actually changed and the checks it ran, with their real results.
   - Verify: what was checked, the real result and any gaps.
   - `failed` or `blocked`: what is wrong or missing, and what happens next.
@@ -249,11 +281,13 @@ with the last approved scope, acceptance, material design constraints and requir
 ## 7. Verify, correct and close
 
 - Give Verify the relevant artifacts for the actual route: acceptance and Apply evidence on low,
-  Plan on medium, Propose/Spec/Design/Tasks on high, plus available exploration and amendments.
+  Plan on medium, Propose/Spec/Plan/Tasks on high (or the completed legacy technical decision
+  artifact in place of Plan on old runs), plus available exploration and amendments.
   Do not require missing documents from another route or revive superseded decisions. Verify
   independently checks requirements, scenarios, tasks and relevant decisions against current code.
-  Also pass the combined-change integration result (command, result, checked state) for reuse
-  under Verify's rules.
+  Pass the route's execution table and cards, reverse coverage with proof owners, gate dispositions
+  and the whole-change check plan when available. Also pass the combined-change integration result
+  (command, result, checked state) for reuse under Verify's rules.
 - A pre-existing/environmental failure needs comparable cause/diagnostic evidence, not matching
   test names or a passing rerun alone. It does not require unrelated repairs, but cannot excuse
   missing required acceptance evidence. Missing services or unknown causes remain visible gaps.
@@ -325,6 +359,10 @@ for the next action and inputs, not Log/history. Recover incomplete Now from aut
 sections/reports or narrow follow-up; expose unknowns and recovery. For legacy runs resume from
 sections and log without adding Now or moving files. Read mirrors only as Persistence says
 (see **Optional tools** below).
+A completed legacy `NN-design.md` remains valid downstream input; preserve its path, decision IDs
+and history. Only a pending legacy `mdd-design` dispatch maps to high-route `mdd-plan` with the same
+prior inputs. Reserve a Plan artifact for the new dispatch under the normal naming rules; do not
+rename, regenerate or retroactively relabel completed artifacts or phases.
 Tell the user where it stopped and continue after confirmation. Follow the checkpoint links to
 recover pending or approved bounds, affected work and gates, and per-chain correction history.
 Confirmation to resume is not approval of a material proposal; apply section 5.

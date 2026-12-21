@@ -16,6 +16,7 @@ export const PRIVATE_IGNORE_TEXT = '*\n!.gitignore\n';
 // Previously installed assets can exceed today's packaged-asset limit. Read them within a
 // separate bounded migration budget, then require the recorded digest before any replacement.
 const INSTALLED_ASSET_MAX_BYTES = 65536;
+const RETIRED_DESIGN_PATH = 'agents/mdd-design.md';
 export function installedPlugin(root: string): string {
   const local = join(root, 'mdd/node_modules/my-driven-development');
   const pkg = JSON.parse(fs.readFileSync(join(local, 'package.json'), 'utf8'));
@@ -118,14 +119,22 @@ export function planProject(root: string, updateOwned = false) {
   const tuiAfter = unregisterTuiPlugin(tuiBefore);
   const files = [...MDD_ASSETS.map(name => ({ name: installedName(name), content: installedAsset(PACKAGE_ROOT, name).content })), { name: LOADER_PATH, content: LOADER_TEXT }, { name: PRIVATE_IGNORE_PATH, content: PRIVATE_IGNORE_TEXT },
     ...(tuiAfter === undefined ? [] : [{ name: TUI_CONFIG_PATH, content: tuiAfter }])];
-  return files.map(file => {
+  const writes = files.map(file => {
     const path = scopedPath(root, file.name);
     const before = fs.existsSync(path) ? assetText(root, file.name, INSTALLED_ASSET_MAX_BYTES) : undefined;
     const knownLoader = file.name === LOADER_PATH && ["export { default } from 'my-driven-development/opencode-plugin';\n", "export { default } from '../../dist/opencode-plugin.js';\n"].includes(before?.content ?? '');
     const digest = createHash('sha256').update(file.content).digest('hex');
     if (before && before.digest !== digest && file.name !== TUI_CONFIG_PATH && (!updateOwned || (!knownLoader && manifest[file.name] !== before.digest))) throw new Error(`MDD init refuses to overwrite different content: ${file.name}. User edits or unrecorded assets must be reconciled explicitly.`);
-    return { ...file, digest, before: before?.digest, action: !before ? 'create' : before.digest === digest ? 'keep' : 'update' };
+    return { ...file, digest, before: before?.digest, action: !before ? 'create' as const : before.digest === digest ? 'keep' as const : 'update' as const };
   });
+  if (!Object.hasOwn(manifest, RETIRED_DESIGN_PATH)) return writes;
+  const reconciliation = `MDD init cannot retire ${RETIRED_DESIGN_PATH}. The recorded asset must be reconciled explicitly.`;
+  let digest: string;
+  try { digest = fileDigest(scopedPath(root, RETIRED_DESIGN_PATH)); }
+  catch (cause) { throw new Error(reconciliation, { cause }); }
+  if (digest === 'absent') return writes;
+  if (digest !== manifest[RETIRED_DESIGN_PATH]) throw new Error(reconciliation);
+  return [...writes, { name: RETIRED_DESIGN_PATH, before: digest, action: 'remove' as const }];
 }
 
 export function initProject(root: string, updateOwned = false): { created: number; unchanged: number; restartRequired: true } {
@@ -139,6 +148,11 @@ export function initProject(root: string, updateOwned = false): { created: numbe
   let unchanged = 0;
   for (const file of files) {
     const path = scopedPath(root, file.name);
+    if (file.action === 'remove') {
+      if (fileDigest(path) !== file.before) throw new Error(`An owned setup file changed during initialization; no removal was performed: ${file.name}`);
+      fs.unlinkSync(path);
+      continue;
+    }
     if (fs.existsSync(path)) {
       if (assetText(root, file.name, INSTALLED_ASSET_MAX_BYTES).digest !== file.before) throw new Error('An owned setup file changed during initialization; no overwrite was performed.');
       if (file.action === 'keep') { unchanged++; continue; }
@@ -157,7 +171,7 @@ export function initProject(root: string, updateOwned = false): { created: numbe
     finally { fs.closeSync(fd); }
   }
   // cli.json belongs to the user; MDD only removes its retired entry, so it is never recorded as owned.
-  const owned = files.filter(file => file.name !== TUI_CONFIG_PATH);
+  const owned = files.filter(file => file.action !== 'remove').filter(file => file.name !== TUI_CONFIG_PATH);
   new LocalFiles(root).update('mdd/setup-assets.json', () => JSON.stringify(Object.fromEntries(owned.map(file => [file.name, file.digest]))) + '\n', 16384);
   return { created, unchanged, restartRequired: true };
 }
