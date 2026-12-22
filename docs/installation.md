@@ -540,10 +540,15 @@ También podés agregar `"freeMode": true` al perfil activo en `mdd.config.json`
 nuevas, el orquestador elige qué actores usar, cuántos y en qué orden, sin elegir `low`, `medium`
 ni `high`. El modo de interacción `automatic` o `interactive` no cambia.
 
-Para volver al flujo clásico, elegí **Desactivado**, quitá la clave o ponela en `false`. Para retomar una ejecución,
+Abrí una sesión nueva después de cambiar el flujo. Para volver al clásico, elegí **Desactivado**
+o poné `freeMode` en `false` y abrí otra sesión. Para retomar una ejecución,
 usá un perfil con el mismo flujo con el que la empezaste; cambiar de perfil no convierte una
 ejecución existente. Si tu configuración ya usa `experimentalFreeMode`, podés reemplazarla por
 `freeMode`; si figuran las dos, prevalece `freeMode`.
+
+Free carga su contrato y las reglas compartidas del paquete. Si alguno no es válido, el inicio
+falla en vez de cambiar al clásico. [La comparación local](free-comparison.md) permite revisar
+las instrucciones, pero no mide cómo las sigue el modelo.
 
 ### Aviso de contexto y punto de control
 

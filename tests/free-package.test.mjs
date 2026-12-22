@@ -6,6 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { after, before, test } from 'node:test';
 import { enterFixture } from './fixtures/free-foundation/entry.mjs';
+import { installedAsset } from '../dist/project-assets.js';
 
 const self = fileURLToPath(import.meta.url);
 const checkout = resolve(dirname(self), '..');
@@ -19,6 +20,8 @@ const prompt = 'Enable Free mode and continue this work.';
 const agentDir = root => join(root, 'config', 'opencode', 'agents');
 const packageDir = root => join(root, 'config', 'opencode', 'mdd', 'node_modules', 'my-driven-development');
 const classicSystem = root => agentSystem(agentDir(root), coordinator);
+const packagedFree = root => [freeAsset, 'assets/opencode/contracts/coordinator-common.md']
+  .map(path => fs.readFileSync(join(packageDir(root), path), 'utf8')).join('\n\n');
 
 // The fixture supplies the installed Markdown bodies to the plugin, as file-backed
 // agents. This intentionally does not implement OpenCode's config or request assembly.
@@ -193,8 +196,11 @@ if (process.argv[2] === '--package-worker') {
   test('packaged Free selection follows saved configuration, never prompt text or broken policy', () => {
     const asset = join(packageDir(candidate), freeAsset);
     const assetBytes = fs.readFileSync(asset);
-    const policy = assetBytes.toString('utf8');
+    const policy = packagedFree(candidate);
     assert.match(policy, /^# MDD Free coordinator\b/);
+    assert.equal(policy.match(/^# Shared coordinator safeguards$/gm)?.length, 1);
+    assert.doesNotMatch(policy, /# MDD workflow contract|mdd:include/);
+    assert.ok(Buffer.byteLength(policy) <= 32 * 1024);
     assert.equal(fs.existsSync(join(candidate, 'config', 'opencode', 'experimental')), false);
     const installed = snapshot(agentDir(candidate));
     const classic = classicSystem(candidate) + preferences;
@@ -208,6 +214,9 @@ if (process.argv[2] === '--package-worker') {
     }
     submitted(enter({}), 'classic', classic);
     const off = observe(false);
+    assert.deepEqual(observe(undefined), off);
+    assert.equal(off.initial[coordinator].system, classic);
+    assert.deepEqual(off.initial, off.updated);
     const on = observe(true);
     assert.deepEqual(on, {
       ...off,
@@ -278,7 +287,7 @@ if (process.argv[2] === '--package-worker') {
       assert.equal(matched.submissions.length, 1);
       const { system, ...turn } = matched.submissions[0];
       assert.deepEqual(turn, { agent: coordinator, workflow: selected ? 'free' : 'classic', kind: 'resume', id, runPath });
-      assert.equal(system, (selected ? fs.readFileSync(join(packageDir(candidate), freeAsset), 'utf8') : classicSystem(candidate)) + preferences);
+      assert.equal(system, (selected ? packagedFree(candidate) : classicSystem(candidate)) + preferences);
       const advanced = Buffer.from(`${original}- Coordinator advanced the same run.\n`);
       assert.deepEqual(snapshot(directory), before.map(([path, bytes]) =>
         [path, join(directory, path) === runPath ? advanced : bytes]));
@@ -286,17 +295,38 @@ if (process.argv[2] === '--package-worker') {
     }
   });
 
-  test('packaged classic agent bytes and complete effective policy match the pinned baseline', {
+  test('classic preserves pre-Free inventory, unchanged agents, permissions and non-prompt policy', {
     skip: !baselineRoot && 'Set MDD_FREE_BASELINE_ROOT to the separately built pinned baseline',
   }, () => {
     const baseline = stage(sandbox, 'baseline', resolve(baselineRoot));
     assert.equal(fs.existsSync(join(packageDir(baseline), freeAsset)), false, 'expected the pre-Free package');
     const installed = snapshot(agentDir(baseline));
     assert.ok(installed.length > 0);
-    assert.deepEqual(snapshot(agentDir(candidate)), installed);
+    const current = new Map(snapshot(agentDir(candidate)));
+    assert.deepEqual([...current.keys()], installed.map(([path]) => path));
+    const revised = /^mdd-(orchestrator|apply|explore|plan|propose|risk|security|spec|tasks|verify)\.md$/;
+    const descriptionChanged = /^mdd-(plan|risk|tasks|verify)\.md$/;
+    for (const [path, bytes] of installed) {
+      if (!revised.test(path)) {
+        assert.deepEqual(current.get(path), bytes, path);
+        continue;
+      }
+      const actual = current.get(path).toString('utf8');
+      assert.equal(actual, installedAsset(checkout, `assets/opencode/agents/${path}`).content);
+      const header = text => {
+        const front = /^---\n[\s\S]*?\n---\n\n/.exec(text)?.[0];
+        assert.ok(front, path);
+        return descriptionChanged.test(path) ? front.replace(/^description: .*$/m, 'description:') : front;
+      };
+      assert.equal(header(actual), header(bytes.toString('utf8')), path);
+    }
     const expected = worker(sandbox, baseline, 'observe').value;
     assert.equal(expected.initial[coordinator].system, classicSystem(baseline) + preferences);
     assert.deepEqual(expected.initial, expected.updated);
+    for (const state of [expected.initial, expected.updated]) {
+      state[coordinator].system = classicSystem(candidate) + preferences;
+      state['mdd-explore'].system = agentSystem(agentDir(candidate), 'mdd-explore');
+    }
     for (const flag of [undefined, false]) {
       assert.deepEqual(worker(sandbox, candidate, 'observe', { flag }).value, expected);
     }

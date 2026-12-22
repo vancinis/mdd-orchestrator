@@ -8,9 +8,12 @@ export const PACKAGE_ROOT = fileURLToPath(new URL('../', import.meta.url));
 
 /** Free's package-only contract is loaded by the plugin, not expanded in the installed agents. */
 export const FREE_COORDINATOR_ASSET = 'assets/opencode/contracts/free-coordinator.md';
+const COMMON_COORDINATOR_ASSET = 'assets/opencode/contracts/coordinator-common.md';
+const FREE_LIMIT = 32 * 1024;
 
 /** Shared guides composed into the agents at install time. They are never installed on their own. */
 export const MDD_CONTRACTS = Object.freeze([
+  COMMON_COORDINATOR_ASSET,
   'assets/opencode/contracts/workflow.md',
   'assets/opencode/contracts/run-file.md',
   'assets/opencode/contracts/actor.md',
@@ -62,15 +65,24 @@ export function assetText(root: string, name: string, max?: number): Asset {
 const INCLUDE = /<!-- mdd:include (contracts\/[a-z0-9-]+\.md) -->/g;
 
 export function freeCoordinatorSystem(packageRoot = PACKAGE_ROOT): string {
+  const policy = [FREE_COORDINATOR_ASSET, COMMON_COORDINATOR_ASSET]
+    .map(name => freePolicyPart(packageRoot, name)).join('\n\n');
+  if (Buffer.byteLength(policy) > FREE_LIMIT) {
+    throw new Error(`MDD: no se pudo iniciar el coordinador Free: los contratos juntos superan ${FREE_LIMIT} bytes.`);
+  }
+  return policy;
+}
+
+function freePolicyPart(packageRoot: string, name: string): string {
   try {
-    const { content } = assetText(packageRoot, FREE_COORDINATOR_ASSET, 32 * 1024);
+    const { content } = assetText(packageRoot, name, FREE_LIMIT);
     if (!content.trim()) throw new Error('El archivo está vacío.');
     if (content.includes('\0')) throw new Error('El archivo contiene bytes nulos.');
     if (/<!--\s*mdd:include\b/i.test(content)) throw new Error('El archivo contiene una plantilla sin resolver.');
-    if (/^MDD preferences: /m.test(content)) throw new Error('El archivo incluye una línea de preferencias reservada.');
+    if (/^[ \t]*MDD preferences:/m.test(content)) throw new Error('El archivo incluye una línea de preferencias reservada.');
     return content;
   } catch (error) {
-    throw new Error(`MDD: no se pudo iniciar el coordinador Free (${FREE_COORDINATOR_ASSET}): ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+    throw new Error(`MDD: no se pudo iniciar el coordinador Free (${name}): ${error instanceof Error ? error.message : String(error)}`, { cause: error });
   }
 }
 

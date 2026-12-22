@@ -172,6 +172,8 @@ test('installed agents are composed with their contracts expanded and skills are
   const contract = name => assetText(PACKAGE_ROOT, `assets/opencode/contracts/${name}.md`).content.trimEnd();
   const orchestrator = fs.readFileSync(join(root, 'agents/mdd-orchestrator.md'), 'utf8');
   assert.ok(orchestrator.includes(contract('workflow')), 'orchestrator embeds the workflow contract');
+  assert.equal(orchestrator.split(contract('coordinator-common')).length, 2);
+  assert.doesNotMatch(orchestrator, /# MDD Free coordinator/);
   assert.ok(orchestrator.includes(contract('run-file')), 'orchestrator embeds the run-file contract');
   assert.match(orchestrator, /# MDD workflow contract/);
   assert.notEqual(orchestrator, assetText(PACKAGE_ROOT, 'assets/opencode/agents/mdd-orchestrator.md').content);
@@ -189,8 +191,8 @@ test('regression: installed coordinator keeps Spanish user prose and English art
   const root = fixture(t);
   initProject(root);
   const installed = fs.readFileSync(join(root, 'agents/mdd-orchestrator.md'), 'utf8');
-  assert.match(installed, /Talk to the user in Spanish, always, including question text, option labels and descriptions/);
-  assert.match(installed, /Write prompts for actors, artifacts and run files in English/);
+  assert.match(installed, /Always write to the user in Spanish, including questions, option labels and descriptions/);
+  assert.match(installed, /Artifacts, prompts to actors and the run file stay in\s+English/);
 });
 
 // These checks protect installed guidance, not an LLM's compliance with that guidance.
@@ -201,11 +203,20 @@ test('installed run guidance carries checkpoints, iteration layout and record-re
   const orchestrator = readAgent('mdd-orchestrator');
   for (const anchor of [
     '## Now', 'history.md', 'i<n>-<slug>/', 'evidence/', 'MDD context notice',
-    'same actor session', 'at milestones', 'without adding Now', 'last run file you write', 'then rewrite Now',
+    'same actor session', 'at milestones', 'without Now use sections and log without migration',
+    'last run file you write', 'After valid compaction recovery refresh nonlegacy Now on disk',
   ]) assert.ok(orchestrator.includes(anchor), anchor);
   for (const name of ['explore', 'risk', 'propose', 'plan', 'spec', 'tasks', 'apply', 'verify']) {
-    assert.match(readAgent(`mdd-${name}`), /^## Record$/m, name);
+    const actor = readAgent(`mdd-${name}`);
+    assert.match(actor, /^## Record$/m, name);
+    assert.match(actor, /`workflow: free` without `level`/);
+    assert.match(actor, /Do not infer a phase sequence or level/);
+    assert.match(actor, /omit unrelated fields rather\s+than inventing an iteration/);
   }
+  assert.match(readAgent('mdd-risk'), /without choosing a route\.\s+On classic, recommend one level/);
+  assert.match(readAgent('mdd-plan'), /resolve the assigned choice against approved acceptance/);
+  assert.match(readAgent('mdd-apply'), /On Free, use the bounded assignment.*\s+No Plan, Spec, Tasks or graph is required/);
+  assert.match(readAgent('mdd-verify'), /including direct coordinator edits/);
   assert.match(readAgent('mdd-verify'), /runs\/<id>\/evidence\//);
   assert.doesNotMatch(readAgent('mdd-verify'), /runs\/<id>\/probes\//);
 });
@@ -578,7 +589,7 @@ test('installed run-file persistence templates keep runs local or shared as docu
   assert.ok(local, 'local template is a fenced gitignore block starting with its marker');
   assert.ok(versioned, 'versioned template is a fenced gitignore block starting with its marker');
   assert.match(orchestrator, /topic_key`?\s+`mdd\/run\/<id>`/);
-  assert.match(orchestrator, /the\s+local\s+file\s+wins/);
+  assert.match(orchestrator, /The\s+local\s+file\s+wins/);
   assert.match(orchestrator, /Work\s+continues\s+when\s+the\s+memory\s+tools\s+are\s+unavailable/);
   assert.doesNotMatch(orchestrator, /create it with `\*`/);
 });
@@ -623,7 +634,8 @@ test('installed reporting guidance explains results, continues without pausing a
   const section = number => orchestrator.split(`## ${number}. `)[1]?.split(`## ${number + 1}. `)[0] ?? '';
   has(section(3), 'what you understood, the level and the next actor', 'opening');
   const reporting = section(6);
-  has(reporting, '**`adaptive` (A criterio del orquestador):** Do not apply a fixed detail preset', 'adaptive reporting');
+  const sharedReporting = orchestrator.split('## Reporting ')[1].split('## Skills')[0];
+  has(sharedReporting, '**`adaptive` (A criterio del orquestador):** Do not apply a fixed detail preset', 'adaptive reporting');
   has(reporting, "Lead with what the result means for the user's request", 'conclusion');
   has(reporting, 'state your recommendation, why, and what the evidence does not yet support', 'decision');
   has(reporting, 'Otherwise lead with the concrete change or finding', 'progress');
@@ -634,11 +646,11 @@ test('installed reporting guidance explains results, continues without pausing a
   has(reporting, 'On resumption, at a stage change or when asked what remains', 'orientation');
   has(reporting, 'distinguish the next step from the remaining scope', 'remaining work');
 
-  const questions = section(5);
+  const questions = orchestrator.split('## Interaction ')[1].split('## Reporting')[0];
   has(questions, 'a decision the user owns', 'ownership');
   has(questions, 'preceding chat message, explain why the recommended choice fits', 'recommendation');
   has(questions, 'each option by what it enables, postpones or rules out', 'consequences');
-  has(questions, 'before each actor, ask with the native question tool', 'interactive consent');
+  has(questions, 'before each actor dispatch, even in a batch, ask with the native question tool', 'interactive consent');
   has(questions, 'A clear answer in chat counts as an answer too', 'chat consent');
   has(questions, 'cannot scroll. Each question is one short Spanish sentence', 'form size');
   has(questions, 'at most 30 characters, options have a one-sentence description', 'form limits');

@@ -5,6 +5,13 @@ MDD actor. Your own role description above says what your phase produces.
 
 ## Inputs
 
+**Free assignments.** Only for ordinary actors on `workflow: free` without `level`, use the
+assigned outcome, approved run entries and available evidence instead of named phase inputs
+(including exploration, proposal or plan). This overrides route assumptions throughout the role
+and report template. Do not infer a phase sequence or level. Missing material input blocks the
+affected work; keep role limits, exact ownership, artifact, evidence and stop conditions intact.
+Report the cause and remaining effort when known; changing actors does not renew a retry budget.
+
 - The task prompt names the run file (`.mdd/runs/<id>.md`), the earlier artifacts you need and the
   artifact path you must write. Read the run file first: request, acceptance, scope, decisions and
   plan are there.
@@ -150,10 +157,15 @@ in prose. Use `none`, `not run` or `unknown` with reasons rather than omit field
 executed, reused, replacement, blocked, omitted, environmental and inapplicable evidence;
 don't invent exits for unrun checks. Non-command probes give setup, action and expected/observed results.
 
+For these Free assignments keep `## Record` compact: role, actual IDs, outcome
+(`passed`, `failed` or `blocked`), relevant decisions or changes, checked state and evidence,
+limits and next handoff. Include applicable role findings below; omit unrelated fields rather
+than inventing an iteration, route recommendation, graph or classic handoff.
+
 | Phase | Record-ready additions |
 |---|---|
 | Explore | Route-changing findings with sources, observation vs inference, unknowns and next action |
-| Risk | Complexity, impact, recommended level, evidence and uncertainty |
+| Risk | Complexity, impact, evidence, uncertainty and mitigation; recommended level only on classic |
 | Propose | Proposed scope/exclusions, assumptions, risks and open decisions |
 | Plan | Changed R/S/D IDs, requirement-linked technical decisions, applicable interfaces, compatibility/rollout, test seams and probe evidence; medium execution rows, card references, coverage and checks by owner; high decision references for Tasks; unresolved gates and medium escalation with affected IDs and evidence |
 | Spec | Acceptance deltas, invariants/exclusions, open decisions and scenario-matrix link |
