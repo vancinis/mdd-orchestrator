@@ -4,6 +4,99 @@ Las versiones de MDD se publican como etiquetas Git `v<versión>`. Las entradas 
 `npm run release -- <versión>` a partir de Conventional Commits; no las edites a mano dentro de un
 commit de release. Más información en [docs/installation.md](docs/installation.md#versiones-y-releases-mantenimiento).
 
+## [1.0.0] - 2026-12-21
+
+Estable · cambios desde `v0.14.1` (intervalo `v0.14.1..e0ddcd1`, 3 commits).
+
+### Cambios incompatibles
+- **planning:** mdd-design ya no se instala como actor independiente; las rutas high usan mdd-plan. Los modelos mdd-design existentes se aceptan como alias y los artefactos Design históricos siguen siendo válidos. (`f6ba7e0`)
+
+### Funcionalidades
+- **planning:** share a structured task graph (`4b9efc2`)
+
+### Correcciones
+- **planning:** check local facts before escalating blockers (`4bac4ae`)
+
+## [0.14.1] - 2026-12-19
+
+Estable · cambios desde `v0.14.0` (intervalo `v0.14.0..06eb610`, 2 commits).
+
+### Otros cambios
+- group sources and tests by responsibility (`1611ba3`)
+
+## [0.14.0] - 2026-12-19
+
+Estable · cambios desde `v0.13.0` (intervalo `v0.13.0..3cfdc72`, 3 commits).
+
+### Funcionalidades
+- **opencode:** select model profiles per session (`42b943f`)
+- **setup:** manage the profile selector across version switches (`c03ab07`)
+
+### Otros cambios
+- explain session profile selection and model precedence (`959fa4a`)
+
+## [0.13.0] - 2026-12-18
+
+Estable · cambios desde `v0.12.0` (intervalo `v0.12.0..5f74f92`, 10 commits).
+
+### Funcionalidades
+- **config:** let the orchestrator adapt report detail (`b5f43f4`)
+
+### Correcciones
+- **ship:** sync the remote base before publishing PRs (`ba8b48c`)
+- **orchestrator:** apply report detail to user-facing replies (`a0fc478`)
+- **config:** default unset report detail to adaptive (`5f89121`)
+
+## [0.12.0] - 2026-12-18
+
+Estable · cambios desde `v0.11.4` (intervalo `v0.11.4..4cc5ae7`, 1 commits).
+
+### Funcionalidades
+- **plan:** strengthen task handoffs and self-review (`69334db`)
+
+## [0.11.4] - 2026-12-17
+
+Estable · cambios desde `v0.11.3` (intervalo `v0.11.3..48437ad`, 2 commits).
+
+### Correcciones
+- **contracts:** require informed approval for material scope changes (`92a87d6`)
+- **contracts:** bound approved work and track repairs by cause (`197ac77`)
+
+## [0.11.3] - 2026-12-15
+
+Estable · cambios desde `v0.11.2` (intervalo `v0.11.2..8e4d415`, 2 commits).
+
+Sin cambios relevantes en este intervalo.
+
+## [0.11.2] - 2026-12-15
+
+Estable · cambios desde `v0.11.1` (intervalo `v0.11.1..f478b98`, 1 commits).
+
+### Correcciones
+- **doctor:** accept resolvable OpenCode plugin versions (`d30b8cd`)
+
+## [0.11.1] - 2026-12-15
+
+Estable · cambios desde `v0.11.0` (intervalo `v0.11.0..41e4be4`, 1 commits).
+
+### Correcciones
+- **mdd:** anchor next actions to acceptance evidence (`0f89ba2`)
+
+## [0.11.0] - 2026-12-15
+
+Estable · cambios desde `v0.10.1` (intervalo `v0.10.1..7cfe7d9`, 5 commits).
+
+### Funcionalidades
+- **codegraph:** activate guidance for MDD agents (`719315b`)
+- **skills:** bundle an independent MDD skill toolkit (`e96d87a`)
+- **orchestrator:** lead with decisions, outcomes and limits (`f5dc0a0`)
+
+## [0.10.1] - 2026-12-14
+
+Estable · cambios desde `v0.10.0` (intervalo `v0.10.0..ea7e86b`, 1 commits).
+
+Sin cambios relevantes en este intervalo.
+
 ## [0.10.0] - 2026-12-11
 
 Estable · cambios desde `v0.9.2` (intervalo `v0.9.2..6ba1cd6`, 4 commits).

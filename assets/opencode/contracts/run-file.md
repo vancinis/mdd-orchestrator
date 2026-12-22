@@ -50,7 +50,8 @@ updated: 2026-11-02
 ## Now
 
 - State: ready to apply · I2 `i2-domain-check/`
-- Next: dispatch `mdd-apply` for T3 with `i2-domain-check/01-plan.md`
+- Next: dispatch `mdd-apply` for T2 (B2), card in `i2-domain-check/01-plan.md`
+- Evidence target: R3 — submit an address on a blocked domain; reject it without sending.
 - Blockers: None.
 - Last verified: I1 at `abc1234` ([Verify](20261102-email-validation/04-verify.md)).
 - Freshness: I1 syntax tests still valid; domain behavior pending I2 checks.
@@ -79,11 +80,13 @@ updated: 2026-11-02
 
 ## Plan
 
-| ID | Task | Files | Depends on | Status |
-|---|---|---|---|---|
-| T1 | Add client-side validation | `src/forms/signup.tsx` | — | done |
-| T2 | Regression test for S1 | `tests/signup.test.ts` | T1 | pending |
-| T3 | Reject blocked domains | `src/lib/validation.ts` | T1 | pending |
+| Order / ID | Deliverable | Files | Predecessors and reason | Batch | Status | R/S/D coverage |
+|---|---|---|---|---|---|---|
+| 1 / T1 | Reject invalid syntax before submit | `src/forms/signup.tsx`; `tests/signup.test.ts` | — | B1 | done | R1.S1, D1 |
+| 2 / T2 | Reject blocked domains via the existing helper and preserve syntax rejection | `src/lib/validation.ts`; `tests/signup.test.ts` | T1: existing submit guard and shared signup test; preserve syntax assertions | B2 | pending | R3, D1 |
+
+- Cards, reverse coverage and required checks: [I2 Plan](20261102-email-validation/i2-domain-check/01-plan.md).
+- Gates: none.
 
 ## Log
 
@@ -110,9 +113,36 @@ updated: 2026-11-02
   blockers with owner/action; last verified scope/state, revision/local edits and evidence link
   (or `not verified yet`); valid, stale and pending evidence with recheck. Link details; compaction
   uses the whole section or an explicit reread marker, never a partial copy.
+- On medium or high, when priorities change or a blocker changes the next action, put one
+  `Evidence target` line next to `Next`: name the unmet approved scenario or requirement and the
+  observable check the next action would enable. Use that check to choose the next action, not to
+  justify a queued task. Keep preparatory work only if it is a concrete prerequisite for the check.
+  If no authorized action advances acceptance, record the blocker, owner and missing evidence
+  instead of opening adjacent work. Local evidence does not clear external gates. Do not add a
+  line for routine handoffs; drop it when that evidence is satisfied or no longer relevant.
 - Maintain Acceptance, Plan, Decisions, Verification and Limits in place. Keep stable R/S/D/T
   IDs; append new IDs and mark replacements `(superseded by <ID>, I<n>)`. Log one linked line
   per entry, prefixed with the iteration, about 200 characters (not a cap).
+- Project active Plan rows in canonical execution table order from medium Plan or high Tasks:
+  carry stable ID, deliverable, exact files, predecessors and reasons (including shared-file
+  writer order), batch, status and R/S/D coverage. Link ordered cards, reverse coverage and proof
+  owners, and required checks by role (Apply-local, coordinator integration, independent Verify);
+  do not copy a second execution plan. Link unresolved gates from Plan and Now with affected IDs,
+  blocked tasks, safe independent work, needed evidence and next owner. A blocked row is not ready.
+  Reordering changes position or batch, not identity; retain superseded rows and correction links.
+- In Decisions distinguish a pending material proposal from an approved decision. Record the
+  approved baseline, exact delta, why it is proposed, alternatives and consequences, affected IDs,
+  work, required evidence and gates, exclusions and observable endpoint.
+  Link the pending decision from Now: name the affected work waiting, next safe independent
+  action if any and evidence freshness. Keep the approved sections authoritative until answered.
+  Record the user's answer; on refusal retain the baseline and unresolved gaps,
+  and on approval retain its bounds in Decisions and link them from Now while relevant, recording
+  supersession and stale evidence as applicable.
+  Keep the original checked result; a changed gate is not evidence it passed.
+- Keep unique correction rows (`I<n>-C<k>`) in Plan. Link to each originating gap and causal
+  evidence or uncertainty. In Verification record rounds used and remaining, blockers and unmet
+  requirements before → after (including regressions), evidence and next action per chain. Link
+  this history from Now for reassessment and resume, including across iterations.
 - Start with I1; only one current iteration, including parallel actors. At opening allocate
   the next number (never reused), quote the change under Request as `I<n>:`, record scope,
   folder and next action, and mark affected evidence stale in Now/Verification.
@@ -124,6 +154,9 @@ updated: 2026-11-02
 - Legacy runs keep their format on mere resume. When doing new work, adopt these rules:
   root artifacts count as I1, root corrections take the next number, and later iterations
   get their own folder. Leave old artifacts and legacy log lines in place.
+- Keep completed legacy `NN-design.md` links as technical decision input. Only a pending legacy
+  Design dispatch is recorded as a new high Plan dispatch with the same prior inputs and a Plan
+  artifact path; do not rewrite historical paths or phase names.
 - Quote the user's request exactly. Everything else is written in English.
 - Record only what actually happened. Never list an unrun check as executed or passed.
 - Record the checked revision and relevant uncommitted changes under Verification, with command

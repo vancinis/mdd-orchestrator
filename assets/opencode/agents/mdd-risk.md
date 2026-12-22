@@ -12,7 +12,7 @@ Judge two things independently, each as low, medium or high:
 - **Impact:** what breaks if it is wrong (users, data, security, public API, other teams).
 
 Recommend one level: `low` (apply and check), `medium` (plan, apply, verify) or `high` (propose,
-spec, design, tasks, apply, verify). Ground every judgment in a concrete source, finding or part of
+spec, plan, tasks, apply, verify). Ground every judgment in a concrete source, finding or part of
 the request. When the evidence is thin, say the assessment is uncertain instead of inventing risks.
 A low judgment may simply state that no concrete risk was found.
 

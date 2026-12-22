@@ -3,7 +3,7 @@
 ## Requisitos
 
 - Node.js **24.6+ dentro de 24.x**, o **26.4+ dentro de 26.x** (Node 25 no está soportado), y npm.
-- OpenCode V2 **2.0.22** (`@opencode/plugin` está fijado a esa versión).
+- OpenCode V2. MDD fija la dependencia `@opencode/plugin` en `2.5.1`; no es una versión exigida del ejecutable.
 - Git, para Judgment Day y la revisión de seguridad.
 
 ## Instalar
@@ -47,10 +47,11 @@ sistemas imprime la línea `export` para tu perfil de shell. Abrí una terminal 
 
 | Ubicación bajo la raíz de OpenCode | Propósito |
 |---|---|
-| `agents/mdd-*.md` | Los 14 agentes, con los contratos ya incluidos |
+| `agents/mdd-*.md` | Los 13 agentes, con los contratos ya incluidos |
 | `skills/mdd-cleanup`, `mdd-doc`, `mdd-pr-body`, `mdd-judgment-day`, `mdd-grill`, `mdd-explain`, `mdd-ship` | Skills de MDD |
 | `commands/ship.md` | Comando `/ship` de OpenCode |
-| `plugins/mdd.ts` | Cargador del plugin |
+| `plugins/mdd.ts` | Cargador del plugin de servidor |
+| `plugins/mdd-profile/tui.ts` | Cargador gestionado del selector de perfiles en la terminal |
 | `mdd/mdd.config.json` | Configuración global |
 | `mdd/package.json`, `mdd/node_modules`, `mdd/packages/` | El paquete instalado (la versión activa) y sus tarballs |
 | `mdd/setup-assets.json` | Hashes de lo instalado, para detectar archivos que editaste a mano |
@@ -479,7 +480,9 @@ hacia adelante.
 
 Un único archivo global: `<raíz OpenCode>/mdd/mdd.config.json`. Se edita con `mdd-ai config` (nada
 se escribe hasta **Guardar y salir**) o a mano. Esquema:
-[`mdd-config.schema.json`](mdd-config.schema.json). Los cambios se aplican al reiniciar OpenCode.
+[`mdd-config.schema.json`](mdd-config.schema.json). Reiniciá OpenCode para aplicar los cambios de
+la configuración global al comportamiento general del plugin. Las sesiones con perfil elegido
+vuelven a leer la configuración de modelos al iniciar trabajo nuevo, como se explica abajo.
 
 ```json
 {
@@ -507,17 +510,28 @@ se escribe hasta **Guardar y salir**) o a mano. Esquema:
 | `profiles.<nombre>.models.<rol>` | `proveedor/modelo[#variante]`; la variante es el esfuerzo de razonamiento | El agente usa el modelo nativo de OpenCode |
 | `profiles.<nombre>.subagentModels.explore` / `.general` | `proveedor/modelo[#variante]`, solo para llamadas nuevas desde `mdd-orchestrator` | OpenCode resuelve el modelo de forma nativa |
 | `profiles.<nombre>.answers.mode` | `automatic` (avanza sin preguntar) o `interactive` (pregunta antes de cada actor) | El orquestador lo pregunta una vez por ejecución |
-| `profiles.<nombre>.answers.summary` | `low`, `medium` o `detailed` | `medium` |
+| `profiles.<nombre>.answers.summary` | `low`, `medium`, `detailed` o `adaptive` | A criterio del orquestador |
 | `profiles.<nombre>.freeMode` | `true` activa Free Mode para el perfil activo; `false` conserva el flujo clásico | `false` |
 | `profiles.<nombre>.context.notice` | `true` o `false`: aviso al llegar al umbral | `true` |
 | `profiles.<nombre>.context.checkpoint` | `true` o `false`: punto de control al compactar | `true` |
 | `profiles.<nombre>.context.noticeThreshold` | Entero de 10 a 95: porcentaje del límite de contexto | `70` |
 
-**Roles con modelo configurable (14):** `orchestrator`, `mdd-explore`, `mdd-risk`, `mdd-plan`,
-`mdd-propose`, `mdd-spec`, `mdd-design`, `mdd-tasks`, `mdd-apply`, `mdd-verify`, `mdd-security`,
+**Roles con modelo configurable (13):** `orchestrator`, `mdd-explore`, `mdd-risk`, `mdd-plan`,
+`mdd-propose`, `mdd-spec`, `mdd-tasks`, `mdd-apply`, `mdd-verify`, `mdd-security`,
 `mdd-jd-judge-a`, `mdd-jd-judge-b` y `mdd-jd-fix`.
 
+`models.mdd-design` es un alias obsoleto aceptado por compatibilidad. En cada perfil se usa
+como modelo de `mdd-plan` solo si no hay un valor para `models.mdd-plan`. Si están las dos claves,
+se validan ambos valores y gana `models.mdd-plan`. Cargar el archivo no lo modifica; al guardar
+desde MDD se escriben solo los roles actuales.
+
 Perfiles desde la terminal: `mdd-ai profile list | create <nombre> | use <nombre>`.
+
+En **Preferencias → Nivel de detalle de los reportes**, **A criterio del orquestador**
+(`adaptive`) quita el nivel fijo: el orquestador decide cuánto explicar en cada respuesta.
+**Sin fijar** elimina la preferencia guardada y deja el detalle a criterio del orquestador.
+**Medio** solo se aplica si lo elegís explícitamente. Ninguna de estas opciones cambia el modo
+de avance, los reportes internos de los actores ni los requisitos de verificación.
 
 ### Free Mode
 
@@ -539,20 +553,60 @@ al umbral. Si apagás el punto de control, MDD no agrega el ID ni el `## Now` al
 resumen. OpenCode compacta igual: con un umbral de 85% o más, el aviso puede llegar tarde.
 Guardá los cambios y reiniciá OpenCode para aplicarlos.
 
+### Perfil de sesión
+
+Usá la terminal de OpenCode V2 con una versión de MDD que incluya el selector. Necesitás los
+dos cargadores de la [instalación](#qué-queda-instalado) y los modelos y variantes disponibles en
+OpenCode. No agregues una entrada a `cli.json`. Si no aparece el comando, comprobá la versión
+activa con `mdd-ai versions` y la instalación con `mdd-ai doctor`.
+
+1. En la pantalla de inicio o en una sesión principal, ejecutá `/mdd-profile` o buscá
+   **Seleccionar perfil de MDD** en la paleta. El selector muestra los perfiles existentes y
+   marca la opción actual.
+2. Elegí un perfil por nombre. Desde el inicio, se abre una sesión nueva con `mdd-orchestrator`
+   y el modelo correspondiente antes del primer mensaje. En una sesión abierta, activá y
+   confirmá `mdd-orchestrator` antes de cambiar el perfil. Si el selector avisa de un modelo o
+   variante sin confirmar, confirmá o descartá ese cambio y volvé a abrir el selector.
+3. Para quitar la selección, elegí **Usar perfil global**. En el inicio esa opción no crea
+   ninguna sesión. **Esc** cierra el selector sin cambios.
+
+Por ejemplo, si `default` es el perfil global, elegí `only-sol` desde el inicio para probar sus
+modelos en una sola sesión. Otra sesión nueva seguirá con `default`, y la sesión con `only-sol`
+recordará la selección aunque reinicies OpenCode. Elegir `default` por nombre fija ese perfil;
+**Usar perfil global** deja que la sesión siga el perfil que esté activo globalmente.
+
+| Situación | Qué pasa |
+|---|---|
+| Alcance de la selección | Solo cambian modelos y variantes: los de `mdd-orchestrator` y de las llamadas nuevas que haga a actores MDD, `explore` y `general`. No se escribe la configuración global ni cambian preferencias, contexto o permisos. |
+| El perfil no define un rol | Se usa el modelo de ese rol del perfil global. Si tampoco lo define, rige el modelo nativo de OpenCode. |
+| Editás un perfil | La próxima solicitud del orquestador o llamada nueva de subagente vuelve a leer los modelos. Los hijos en curso o reanudados no cambian de modelo por el perfil. |
+| Elegís un modelo manualmente | Un cambio confirmado de modelo o variante del orquestador tiene prioridad para ese agente hasta volver a elegir un perfil. Elegir de nuevo el mismo valor no cuenta como cambio. Un modelo explícito en una llamada de subagente gana solo en esa llamada. |
+| Borrás el perfil elegido | MDD avisa y vuelve al global al detectar la eliminación al iniciar trabajo nuevo. Si abrís el selector antes, ya muestra el aviso y el global. La vuelta automática respeta un cambio manual del orquestador. |
+| La configuración no se puede leer | No se interpreta como eliminación. Revisá `mdd-ai doctor`, corregí el archivo y volvé a abrir el selector. Si una selección desde el inicio no pudo confirmarse, revisá la lista de sesiones antes de reintentar. |
+
+Si vas a volver a una versión sin selector, elegí primero **Usar perfil global** en las sesiones
+donde no quieras conservar el modelo elegido. Al cambiar de versión, el gestor quita el cargador
+gestionado, no otros archivos de ese directorio. Quitar el plugin no borra sus selecciones guardadas
+ni cambia por sí solo el modelo que OpenCode ya guardó en la sesión. Si instalás **dev** con un
+gestor antiguo, ejecutá primero `npm run setup` desde el checkout que incluye el selector para
+actualizar el gestor antes de volver a una versión anterior.
+
 ### Modelos de subagentes nativos
 
 En `mdd-ai config`, **Subagentes nativos** edita `explore` y `general` del perfil activo con el
 mismo selector de modelos y variantes. Ambos son opcionales; crear un perfil nuevo no los fija.
 Guardar conserva los modelos y preferencias de los demás perfiles.
 
-La prioridad en llamadas nuevas es: **modelo explícito de la llamada → `subagentModels` del
-perfil activo → modelo del agente nativo → modelo del padre**. Esto se aplica igual en primer
+La prioridad en llamadas nuevas desde `mdd-orchestrator` es: **modelo explícito de la llamada →
+`subagentModels` del perfil de sesión, si se eligió uno → `subagentModels` del perfil global →
+modelo del agente nativo → modelo del padre**. Esto se aplica igual en primer
 plano y en segundo plano. Al reanudar con un `sessionID` no vacío, MDD no inyecta ningún modelo:
 OpenCode conserva el del hijo salvo que la llamada pida un cambio explícito o cambie de agente.
 
 No modifica las definiciones, prompts ni permisos de los agentes nativos. Las llamadas desde
-`build`, `plan` u otros actores MDD, y los destinos distintos de `explore` y `general`, mantienen
-su comportamiento. `mdd-explore` sigue siendo un rol independiente bajo `models`.
+`build`, `plan` u otros actores MDD mantienen su comportamiento. Para las llamadas nuevas del
+orquestador a actores MDD, el perfil de sesión consulta `models`; `mdd-explore` es un rol
+independiente de `subagentModels.explore`.
 
 Si el archivo no es válido, el plugin sigue funcionando con los valores por defecto y lo informa
 en el log de OpenCode; `mdd-ai doctor` dice qué corregir.
@@ -594,6 +648,15 @@ cancelás, volvés atrás o se cierra la entrada, no se descarga, escribe ni eje
   adopta. Un ejecutable ya instalado en el PATH puede registrarse sin que MDD asuma su propiedad.
   Si la configuración global tiene un formato que MDD no puede editar con seguridad (ver el aviso
   en la revisión), no se escribe.
+- **Guía de CodeGraph para MDD.** Al reiniciar OpenCode, un registro efectivo y habilitado, sea
+  gestionado o externo (también con alias reconocidos), activa la guía solo para los agentes de MDD
+  que no son jueces. Poner una acción en cola no la activa; si desactivás la entrada efectiva,
+  reiniciá para retirar la guía. Si falta el registro o la configuración es ambigua o no se puede
+  leer, no se agrega la guía.
+  Para preguntas estructurales, la guía prefiere consultas de solo lectura si la herramienta está
+  disponible y el checkout exacto tiene un índice usable. Si solo hay un índice superior, falta
+  la herramienta o el índice, o la consulta falla o devuelve resultados vacíos o desactualizados,
+  se usan las herramientas nativas de lectura y búsqueda. La guía no inicializa ni sincroniza índices.
 - **Inicialización explícita de CodeGraph.** `init` es una acción aparte y nunca se hace sola:
   se ejecuta solo en la raíz exacta de un checkout Git (no en un subdirectorio, ni en el HOME o la
   raíz del sistema), y se rechaza si ya existe un `.codegraph*`, si hay `CODEGRAPH_DIR` o

@@ -7,22 +7,28 @@ asiste al orquestador con un aviso de contexto y un punto de control para la com
 
 ## Componentes
 
+La raíz de `src/` conserva las entradas públicas y los módulos que consulta el gestor en cada
+paquete. `plugin/` reúne el aviso de contexto y el punto de control; `install/`, la instalación
+y los lanzadores; `config/`, las preferencias; `integrations/`, las herramientas opcionales;
+`versions/`, la selección y el cambio de versión; y `shared/`, las utilidades comunes.
+
 | Componente | Dónde está | Qué hace |
 |---|---|---|
-| Contratos | `assets/opencode/contracts/` | Las guías: el flujo de trabajo (`workflow.md`), el formato del archivo de ejecución (`run-file.md`) y las reglas comunes de los actores (`actor.md`). |
+| Contratos | `assets/opencode/contracts/` | Las guías: el flujo de trabajo (`workflow.md`), el formato del archivo de ejecución (`run-file.md`), las reglas comunes de los actores (`actor.md`) y el grafo compartido de tareas (`task-graph.md`) para Plan en medium y Tasks en high. |
 | Agentes | `assets/opencode/agents/` | Un archivo por actor con su rol. Al instalarse, cada marcador `<!-- mdd:include contracts/… -->` se reemplaza por el texto del contrato, así que cada agente instalado se lee completo por sí solo. |
-| Skills | `assets/opencode/skills/` | Procedimientos que se cargan solo cuando se piden: `mdd-grill`, `mdd-pr-body`, `mdd-judgment-day`, `mdd-doc`, `mdd-explain`, `mdd-cleanup` y `mdd-ship`. Las skills relevantes del proyecto o del host se resuelven una vez por ejecución, se anotan en el Scope del run file y se pasan a los actores por la ruta exacta de su `SKILL.md`. |
+| Skills | `assets/opencode/skills/` | El orquestador resuelve las skills relevantes una vez por ejecución, anota sus rutas en el Scope y pasa a los actores el `SKILL.md` exacto. Las copias privadas de MDD son el último recurso. |
 | Comandos | `assets/opencode/commands/` | `/ship` corre en la sesión actual de OpenCode y carga `mdd-ship`. Es el pedido explícito de publicar solo ese cambio, sin abrir una ejecución; la skill define el procedimiento. |
-| Plugin | `src/opencode-plugin.ts` | Asigna modelos a los agentes MDD y valores por defecto a llamadas nuevas a `explore`/`general` desde el orquestador, agrega las preferencias (`mode`, `summary`), integra el aviso de contexto y el punto de control, y registra la única herramienta: `mdd_jd_inspect`, solo para los jueces. |
-| Instalador y CLI | `src/cli.ts`, `src/setup*.ts`, `src/config-ui.ts`, `src/doctor.ts` | `mdd-ai setup`, `update`, `link`, `doctor`, `config` y `profile` de la versión activa. |
-| Gestor de versiones | `src/version-*.ts`, `src/versions.ts` | `mdd-ai use` y `versions`, el asistente de versiones, el clon propio del origen, respaldos, caché y recuperación. Vive en `mdd/manager`, fuera del paquete instalado, y atiende `link`; `setup` y `update` abren primero el asistente y solo delegan en la versión activa si se conserva la actual; delega el resto sin cambios a la versión activa. Decisiones: [ADR 0001](adr/0001-git-tags-and-owned-clone.md), [0002](adr/0002-separate-version-manager.md), [0003](adr/0003-backup-and-replace-on-switch.md). |
+| Plugin de servidor | `src/opencode-plugin.ts`, `src/session-profile.ts` | Aplica los modelos globales y de sesión, agrega las preferencias (`mode`, `summary`), integra el aviso de contexto y el punto de control, y registra la única herramienta: `mdd_jd_inspect`, solo para los jueces. |
+| Selector en la terminal | `src/opencode-tui.ts` | Registra `/mdd-profile` y la entrada de la paleta; consulta y cambia la selección mediante RPC al servidor. Se carga desde `plugins/mdd-profile/tui.ts`, separado de `plugins/mdd.ts`. |
+| Instalador y CLI | `src/cli.ts`, `src/setup.ts`, `src/install/`, `src/config/` | `mdd-ai setup`, `update`, `link`, `doctor`, `config` y `profile` de la versión activa. |
+| Gestor de versiones | `src/version-*.ts`, `src/versions/versions.ts` | `mdd-ai use` y `versions`, el asistente de versiones, el clon propio del origen, respaldos, caché y recuperación. Vive en `mdd/manager`, fuera del paquete instalado, y atiende `link`; `setup` y `update` abren primero el asistente y solo delegan en la versión activa si se conserva la actual; delega el resto sin cambios a la versión activa. Decisiones: [ADR 0001](adr/0001-git-tags-and-owned-clone.md), [0002](adr/0002-separate-version-manager.md), [0003](adr/0003-backup-and-replace-on-switch.md). |
 
 ```mermaid
 flowchart LR
   U([Usuario]) --> O["mdd-orchestrator<br/>agente primario"]
   O -->|"lee"| C["Contratos<br/>(dentro de su prompt)"]
   O -->|"crea y actualiza"| R[(".mdd/runs/&lt;id&gt;.md")]
-  O -->|"subagente"| A["Actores<br/>explore · risk · plan · propose<br/>spec · design · tasks · apply · verify"]
+  O -->|"subagente"| A["Actores<br/>explore · risk · plan · propose<br/>spec · tasks · apply · verify"]
   A -->|"escriben su artefacto"| D[(".mdd/runs/&lt;id&gt;/NN-actor.md")]
   A -->|"reporte corto con Record"| O
   O -->|"Judgment Day"| J["Jueces A y B"]
@@ -30,6 +36,16 @@ flowchart LR
   P["Plugin"] -.->|"modelos, preferencias,<br/>aviso de contexto y punto de control"| O
   P -.-> J
 ```
+
+## Skills privadas
+
+`work-unit-commits`, `skill-creator` y `skill-registry` están en `MDD_PACKAGED_ASSETS`, no en
+`MDD_ASSETS`. Se leen desde `mdd/node_modules/my-driven-development/assets/opencode/skills/`,
+relativo a la raíz de configuración de OpenCode. Ni la instalación ni el cambio de versión las
+registran como archivos administrados del host. Una ruta explícita tiene prioridad; si no hay
+una, el orden es proyecto, host y paquete. `skill-registry` usa un ayudante Node incluido para
+actualizar `.atl/skill-registry.md` solo a pedido y conserva los índices ajenos salvo autorización
+explícita. No requiere Gentle AI.
 
 ## Versiones y gestor
 
@@ -84,12 +100,23 @@ nativos de OpenCode siguen siendo el límite real de lo que un agente puede hace
 ## Qué se aplica por código y qué es guía
 
 La asignación de modelos sigue siendo responsabilidad del plugin, no un motor de enrutamiento.
-`models` configura definiciones de agentes MDD; `subagentModels` es un mapa opcional por perfil
-solo para `explore` y `general`. Un hook nativo `execute.before` comprueba el agente llamador
-aportado por OpenCode (`mdd-orchestrator`) y el destino de la entrada estructurada de `subagent`.
-Solo agrega un modelo si la llamada es nueva y no tiene uno explícito; no cambia llamadas
-reanudadas, otras entradas, permisos ni definiciones nativas. La precedencia y el uso de perfiles
-están en [configuración](installation.md#modelos-de-subagentes-nativos).
+`models` configura los 13 roles actuales de MDD. Al cargar, `models.mdd-design` funciona como
+alias obsoleto de `models.mdd-plan` solo si falta la clave actual. Se validan ambas claves si
+están presentes. La lectura no escribe el archivo y el guardado conserva solo roles actuales.
+
+La configuración global sigue definiendo los modelos de los agentes MDD (`models`) y los valores
+por defecto para `explore` y `general` (`subagentModels`). El selector no reescribe esas
+definiciones: el servidor guarda el nombre del perfil en el almacenamiento del plugin de OpenCode,
+por ID de sesión principal. También guarda la referencia al último modelo aplicado para respetar
+un cambio manual confirmado. No copia el perfil ni escribe en el proyecto o `mdd.config.json`.
+
+Al elegir un perfil desde el inicio se crea la sesión con el modelo del orquestador. Para las
+sesiones con selección propia, el servidor vuelve a leer los modelos al admitir una solicitud del
+orquestador o antes de una llamada nueva de subagente. El hook `execute.before` comprueba el
+llamador (`mdd-orchestrator`), el destino estructurado y que no haya modelo explícito ni
+`sessionID` de reanudación. Los roles ausentes se resuelven uno por uno desde el perfil global;
+las preferencias y la política de contexto siguen siendo globales. Ver
+[perfil de sesión](installation.md#perfil-de-sesión).
 
 | Regla | Cómo se aplica |
 |---|---|
@@ -121,18 +148,30 @@ flowchart TD
   DEC -- Sí --> LVL{"Nivel"}
   LVL -- low --> L["apply → checks"]
   LVL -- medium --> M["explore → plan → apply → verify"]
-  LVL -- high --> H["explore → propose → spec → design<br/>→ tasks → apply → verify"]
+  LVL -- high --> H["explore → propose → spec → plan<br/>→ tasks → apply → verify"]
   L --> V{"¿Verificado?"}
   M --> V
   H --> V
   V -- Sí --> OK(["completed"])
-  V -- "No, modo automático" --> FIX["Hasta 2 rondas de corrección:<br/>apply con los bloqueantes → verify"]
+  V -- "No, corrección automática autorizada" --> FIX["Hasta 2 rondas por causa compartida:<br/>apply con los bloqueantes → verify"]
   FIX --> V
   V -- "No, decide el usuario" --> CU(["closed-unverified<br/>con las brechas como límites"])
 ```
 
-Verify separa los hallazgos en bloqueantes y advertencias: solo los bloqueantes (y los requisitos
-incumplidos) abren rondas de corrección; las advertencias quedan como límites.
+Verify distingue la gravedad de un hallazgo del cumplimiento del pedido. Una advertencia que
+no incumple ningún requisito queda como límite. Para corregir un bloqueante o un requisito
+incumplido, la primera ronda automática requiere un arreglo autorizado. La segunda exige un
+avance comprobado: reemplazar un fallo por otro igual de grave o peor no alcanza. Si no hubo avance o
+quedan brechas tras la segunda, el usuario decide. Una regresión relacionada hereda el historial;
+un defecto independiente tiene su propio presupuesto. Si el vínculo es incierto, se busca
+evidencia antes de conceder otro presupuesto. Un check puntual no reemplaza la verificación
+del cambio combinado.
+
+Incluso dentro de un archivo asignado, Apply frena antes de ampliar materialmente el alcance
+o el riesgo. Si se puede cumplir el pedido original, lo termina y verifica sin ampliar el
+alcance. Si la ampliación es necesaria, el orquestador explica sus consecuencias y pide una
+aprobación específica: qué cambia, qué queda afuera y cómo se comprueba que terminó. El trabajo
+opcional queda para un pedido posterior; una brecha requerida no se da por resuelta.
 
 Después de cada actor, el orquestador explica en español qué produjo esa fase (qué se encontró,
 decidió, cambió o comprobó) a partir de su reporte corto y, en modo automático, sigue sin esperar
@@ -154,6 +193,14 @@ actor escribe solo su propio artefacto. Formato completo en
 verificado. Para retomar, empezá por el encabezado y esa sección, no por el historial. Si la
 ejecución es anterior y no tiene `## Now`, siguen sirviendo sus secciones y su registro, sin migrar
 el archivo ni mover artefactos.
+Los enlaces en `## Now` llevan a los límites de cada aprobación y al historial de corrección
+por causa. Confirmar la reanudación no aprueba una ampliación pendiente ni reinicia las rondas.
+
+En `medium` y `high`, si cambia la prioridad o un bloqueo obliga a cambiar el próximo paso,
+agregá junto a `Next` una sola línea `Evidence target`: el escenario aprobado pendiente y la
+prueba observable que ese paso permitiría ejecutar. Usala para elegir la tarea, no para justificar
+una ya agendada. Si ninguna acción autorizada acerca esa prueba, dejá registrado el bloqueo,
+quién puede resolverlo y qué evidencia falta. Los traspasos rutinarios no agregan esa línea.
 
 | Qué se guarda | Dónde |
 |---|---|

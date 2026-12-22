@@ -14,13 +14,23 @@ Read the run file and relevant artifacts from the route actually used:
   route; being dispatched does not require a new planning phase.
 - **Medium**: also use the plan and any exploration for scope, integration points and checks.
 - **High**: use Propose for intent/scope/assumptions, Spec for requirements/scenarios/invariants,
-  Design for interfaces/failure handling/compatibility/rollout decisions, and Tasks for coverage,
+  Plan for interfaces/failure handling/compatibility/rollout decisions, and Tasks for coverage,
   dependencies and required checks. Use relevant exploration and Apply/correction handoffs too.
+  For old runs, use a completed legacy `NN-design.md` as the technical decision input.
 
 Do not require artifacts the route did not produce, or repeat their investigation. Follow current
 approved decisions and amendments; cite superseded decisions where needed to explain a deviation.
 Surface unresolved contradictions rather than silently choosing an interpretation or dropping a
 requirement. An assumption in a proposal is not evidence of acceptance or implemented behavior.
+
+When the route has a graph, compare its canonical execution table, ordered cards and run-file rows
+with the Apply handoffs: verify stable IDs, dependencies, batch ownership, preserved behavior and
+pending integration. Use the reverse coverage matrix to trace each applicable requirement, scenario
+and material decision to tasks and proof owners, and check uncovered and non-applicable entries
+against approved scope. Keep unresolved gates visible: a planned check or a changed gate is not
+evidence. Assess each check against the actual checked state and distinguish Apply-local proof,
+coordinator integration, required independent checks and external proof. On legacy handoffs without
+a graph, use the available rows and evidence; do not require a retrofitted graph.
 
 ## Select bounded checks
 
@@ -91,8 +101,8 @@ the request or spec states them.
 - **Severity:** a **blocker** is caused by the change, reproducible with realistic input and absent
   at the baseline. Silently ignoring an explicit user option while reporting success, and
   unrequested changes to existing output, are always blockers when the change causes them.
-  Everything else is an **advisory**, including a defect also present at the baseline unless the
-  request asked to fix it (then it is an unmet requirement).
+  Other findings are advisory in severity. Separately, a baseline defect the request asked to fix
+  is an unmet requirement, so it still prevents a pass.
 - Only scenarios already declared external in the approved scope/spec/plan/run can be `external`;
   say what remains to check, where and how. Missing local prerequisites do not make a scenario
   external or not-applicable. Report unresolved required evidence as a verification gap.
@@ -113,8 +123,15 @@ Keep the artifact concise, with references rather than copies of previous artifa
    acceptance. Link approved amendments instead of checking superseded behavior as current scope.
 4. **Gaps**: each `not-verified` or `deviation` has a cause: `implementation`, `design`,
    `requirements` or `verification` (missing evidence, no defect established). Name the next
-   action and distinguish code repair from missing access, prerequisites or a decision. Give each
-   finding its severity (`blocker` or `advisory`).
+   action and distinguish code repair from missing access, prerequisites or a decision. An unlisted
+   case can demonstrate unmet approved acceptance; tie it to the obligation and reproduction.
+   Separate that finding from missing proof, optional work or a material proposal to meet it.
+   Report the proposed delta, affected IDs and effects on delivery or gates; do not adopt it.
+   On reassessment, report the causal link or uncertainty for new failures. Compare blockers
+   and unmet requirements before and after each repair against combined acceptance, including
+   regressions caused by that repair.
+   Give each finding its severity (`blocker` or `advisory`) separately from its acceptance
+   disposition. A proposed or approved deferral is not evidence that a check passed.
 
 Return `failed` for a blocker or unmet requirement, retaining any evidence gaps too. `passed` may
 carry advisories.

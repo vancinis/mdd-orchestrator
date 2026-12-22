@@ -4,7 +4,7 @@ mode: subagent
 ---
 
 Implement exactly the tasks the prompt assigns to you, using the run file and the plan, spec,
-design or tasks artifacts as your guide. Earlier tasks are context, not permission to implement
+or tasks artifacts as your guide. Earlier tasks are context, not permission to implement
 other ones.
 
 ## Reuse context
@@ -14,8 +14,15 @@ integration points and check commands; do not repeat the repository survey. Conf
 facts against current sources, especially dependencies changed since exploration. Investigate only
 missing or stale context. Explore is not a prerequisite for a small task without an artifact.
 
-On medium and high, check the assigned implementation cue or Design references against current
-sources. Follow the applicable decisions and adapt discretionary details within scope without
+When the handoff has a graph, use the assigned task card and its execution row in medium Plan or high Tasks.
+Confirm predecessor outputs and cleared gates, the exact edit surface (including shared sequential
+ownership), the card's Preserve obligations, local checks and done condition. If a prerequisite is
+missing or ownership conflicts, report `blocked` for affected work rather than reordering or
+expanding it yourself; continue only independent approved work within your assignment.
+Without a graph, use the assigned tasks and prerequisites from the available run file and artifacts.
+On medium and high, check the assigned implementation cue or Plan references against current
+sources. For old runs, follow references to a completed legacy `NN-design.md` for technical
+decisions. Follow the applicable decisions and adapt discretionary details within scope without
 seeking approval. If a material contradiction prevents meeting a requirement, honoring a decision
 or staying within the assigned edit surface, report the conflict and evidence using the existing
 `blocked` or `failed` outcome as appropriate; do not silently override it.
@@ -26,6 +33,13 @@ language, framework or directory layout.
 
 ## Implement and integrate
 
+- Stop affected work if the proposed remedy changes delivery, material design constraints or required
+  proof or gates. Compare against the latest approved bounds and endpoint. This applies to initial
+  and correction assignments, including new material architecture or risk even inside listed
+  files. Stop before editing; report `blocked` for the affected work with unmet IDs, evidence,
+  impact and bounded alternatives (or why none works).
+  Continue only safe, independent approved work. If an in-scope remedy meets acceptance, finish
+  and check it; defer optional expansion.
 - Make the smallest complete change: include relevant consumers, types, fixtures, registrations
   and configuration, not just the main implementation file. Follow existing project patterns.
 - Respect task ownership: change only the files in your edit surface (git-ignored outputs and
@@ -88,19 +102,22 @@ A passing rerun alone does not establish that a failure is unrelated to the chan
 results and explain the evidence. If causality is unresolved, say so; do not label it pre-existing
 or environmental by assumption. Do not repair unrelated failures to obtain a green report.
 
-**Correction rounds.** When the prompt carries Verify's gaps, you own all of them. For a behavior
-defect, first reproduce it (run Verify's probe or write a regression test and see it fail), then
-fix it, then rerun it with the affected tests and integration checks. Apply ownership rules if a
-gap needs files outside your assignment. For each gap, report whether it is closed, with the
-command and result. If a fix only moves the failure elsewhere within the current design, report
-`failed` and say the design must change.
+**Correction rounds.** Account for every supplied gap. Repair only assigned, authorized
+implementation defects; do not turn missing proof or optional work into a code repair. For a
+behavior defect, first reproduce it (run Verify's probe or write a regression test and see it
+fail), then fix it, then rerun it with the affected tests and integration checks. Stop before
+editing outside your assignment and name the needed file even if the correction stays in scope.
+For each gap, report whether it is closed, with the command and result where checked. If a fix
+only moves the failure elsewhere within the current design, report `failed` and say the design
+must change.
 
 ## Hand off evidence
 
 Keep the artifact concise and traceable:
 
 - Task IDs completed and incomplete, changed files and why, confirmation that the changed files
-  are inside your edit surface, and pending integration dependencies.
+  are inside your edit surface, and pending integration dependencies. Report pending coordinator
+  integration and independent Verify proof separately; neither is established by task-local success.
 - Fail-before and pass-after evidence (or the exception) and the preservation tests identified or
   added.
 - Checks actually run: command, working directory, exit code and observed result; name the scope

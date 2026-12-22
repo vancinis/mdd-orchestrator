@@ -50,7 +50,7 @@ export async function enterFixture({
   const module = (name) => import(pathToFileURL(path.join(packageRoot, 'dist', `${name}.js`)).href);
   const [{ default: plugin, COORDINATOR, startupSettings }, { loadGlobalSettings }, { activeProfile },
     { RUN_ID, RUN_FILE_READ_LIMIT, readRunRecord }, { scopedPath }] = await Promise.all([
-    'opencode-plugin', 'global-settings', 'settings', 'run-checkpoint', 'safe-paths',
+    'opencode-plugin', 'config/global-settings', 'settings', 'plugin/run-checkpoint', 'shared/safe-paths',
   ].map(module));
   const { settings, problem } = startupSettings(loadGlobalSettings);
   const workflow = settings && activeProfile(settings).freeMode === true ? 'free' : 'classic';
@@ -76,6 +76,7 @@ export async function enterFixture({
         return { dispose() {} };
       } },
       tool: { hook() {}, transform() {} },
+      rpc: { async register() { return { events: { async emit() {} } }; } },
       session: { hook() {} },
       event: { async *subscribe() {} },
     });

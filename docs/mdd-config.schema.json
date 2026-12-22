@@ -49,7 +49,7 @@
         },
         "models": {
           "type": "object",
-          "description": "Model per agent. An omitted role inherits OpenCode's native selection.",
+          "description": "Models for 13 current MDD roles. An omitted role inherits OpenCode's native selection unless supplied via a legacy alias.",
           "properties": {
             "orchestrator": { "$ref": "#/$defs/model" },
             "mdd-explore": { "$ref": "#/$defs/model" },
@@ -57,7 +57,11 @@
             "mdd-plan": { "$ref": "#/$defs/model" },
             "mdd-propose": { "$ref": "#/$defs/model" },
             "mdd-spec": { "$ref": "#/$defs/model" },
-            "mdd-design": { "$ref": "#/$defs/model" },
+            "mdd-design": {
+              "$ref": "#/$defs/model",
+              "deprecated": true,
+              "description": "Legacy input alias for mdd-plan. If both keys are present, both values must be valid and mdd-plan takes precedence. Saving via MDD writes only canonical keys."
+            },
             "mdd-tasks": { "$ref": "#/$defs/model" },
             "mdd-apply": { "$ref": "#/$defs/model" },
             "mdd-verify": { "$ref": "#/$defs/model" },
@@ -88,10 +92,10 @@
         },
         "answers": {
           "type": "object",
-          "description": "Orchestrator preferences. Unset mode is asked once per run; unset summary means medium.",
+          "description": "Orchestrator preferences. Unset mode is asked once per run; unset summary lets the orchestrator adapt the detail.",
           "properties": {
             "mode": { "enum": ["automatic", "interactive"] },
-            "summary": { "enum": ["low", "medium", "detailed"] },
+            "summary": { "enum": ["low", "medium", "detailed", "adaptive"] },
             "certainty": { "deprecated": true },
             "artifactStore": { "deprecated": true },
             "complexity": { "deprecated": true }

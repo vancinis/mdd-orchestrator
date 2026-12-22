@@ -1,6 +1,6 @@
 # Glosario
 
-Términos que usa la documentación de MDD para elegir y cambiar de versión. Detalle de uso en
+Términos que usa la documentación de MDD para elegir versiones y perfiles. Detalle de uso en
 [docs/installation.md](docs/installation.md); decisiones en [docs/adr/](docs/adr).
 
 ## canal
@@ -64,3 +64,16 @@ reemplazan o quitan, incluidos los que editaste a mano. Se conservan los **últi
 en `<raíz OpenCode>/mdd/backups`.
 
 _Evitar_: backup, snapshot, copia de seguridad temporal.
+
+## perfil global
+
+Perfil activo en `mdd/mdd.config.json` (`activeProfile`). Es el predeterminado para las sesiones
+sin selección propia y aporta los modelos de los roles que el perfil de sesión no define.
+Se elige con `mdd-ai profile use <nombre>`, no con `/mdd-profile`.
+
+## perfil de sesión
+
+Referencia por nombre a un perfil existente, elegida con `/mdd-profile` para una sola sesión
+principal de OpenCode. Se conserva al reabrir la sesión y solo cambia modelos y variantes.
+**Usar perfil global** quita esa referencia; elegir el perfil global por su nombre la fija.
+Ver [uso y límites](docs/installation.md#perfil-de-sesión).

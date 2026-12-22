@@ -32,4 +32,4 @@ las tiene, salvo `MANAGER_REVISION`, cuya ausencia se interpreta como "sin revis
 | `config <dir>` | `settings.js`: `loadSettings(dir)` | si la configuración es válida para esa versión |
 | `manager` | `version-manager.js`: `MANAGER_REVISION` (opcional) | revisión entera o `null` |
 
-`tests/pack.test.mjs` ejecuta el sondeo `assets` y `packaged` contra el paquete de este repositorio.
+`tests/install/pack.test.mjs` ejecuta el sondeo `assets` y `packaged` contra el paquete de este repositorio.

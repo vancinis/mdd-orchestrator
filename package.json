@@ -1,6 +1,6 @@
 {
   "name": "my-driven-development",
-  "version": "0.10.0",
+  "version": "1.0.0",
   "private": true,
   "description": "OpenCode agents and contracts for planned, tracked and verified development",
   "type": "module",
@@ -12,8 +12,8 @@
     "./opencode-plugin": "./dist/opencode-plugin.js"
   },
   "files": [
-    "dist/*.js",
-    "dist/*.d.ts",
+    "dist/**/*.js",
+    "dist/**/*.d.ts",
     "scripts/setup.mjs",
     "assets/opencode",
     "README.md"
@@ -25,7 +25,10 @@
     "typecheck": "tsc --noEmit",
     "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
     "build": "npm run clean && tsc",
-    "test": "npm run build && node --import ./tests/isolate-home.mjs --test tests/*.test.mjs",
+    "test": "npm run build && node --import ./tests/isolate-home.mjs --test \"tests/**/*.test.mjs\"",
+    "test:fast": "node scripts/test-selection.mjs fast",
+    "test:integration": "node scripts/test-selection.mjs integration",
+    "eval:contracts": "node scripts/eval-contracts.mjs",
     "release": "node scripts/release.mjs",
     "mdd": "node scripts/setup.mjs",
     "setup": "node scripts/setup.mjs"
@@ -35,8 +38,11 @@
     "typescript": "7.0.2"
   },
   "dependencies": {
-    "@opencode/plugin": "2.0.22",
+    "@opencode/plugin": "2.5.1",
     "jsonc-parser": "3.3.1",
-    "zod": "4.1.8"
+    "zod": "4.6.7"
+  },
+  "overrides": {
+    "tar": "8.0.5"
   }
 }

@@ -118,6 +118,7 @@ async function observeInstalled(plugin, root) {
       return { dispose() {} };
     } },
     tool: { hook() {}, transform() {} },
+    rpc: { async register() { return { events: { async emit() {} } }; } },
     session: { hook(name, handler) { hooks[name] = handler; } },
     event: { async *subscribe() {
       loadFileAgents();
@@ -147,7 +148,7 @@ async function runWorker(operation, { flag, request, invalid = false, advance = 
   const setup = await moduleFromPackage('setup');
   if (operation === 'install') return setup.initProject(configRoot);
 
-  const { saveGlobalSettings, loadGlobalSettings } = await moduleFromPackage('global-settings');
+  const { saveGlobalSettings, loadGlobalSettings } = await moduleFromPackage('config/global-settings');
   if (invalid) {
     fs.writeFileSync(join(configRoot, 'mdd', 'mdd.config.json'), JSON.stringify(settings(flag)));
   } else {

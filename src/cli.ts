@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { ValidationError } from './validation.js';
-import { installationPaths } from './installation-paths.js';
-import { settingsCommand } from './settings-cli.js';
+import { ValidationError } from './shared/validation.js';
+import { installationPaths } from './install/installation-paths.js';
+import { settingsCommand } from './config/settings-cli.js';
 
 const usage = `MDD: instalación y configuración
 

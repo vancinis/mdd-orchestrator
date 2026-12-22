@@ -1,22 +1,24 @@
 import { Model, Plugin } from '@opencode/plugin';
 import { resolve } from 'node:path';
 import { z } from 'zod';
-import { loadGlobalSettings } from './global-settings.js';
-import { activeProfile, agentFor, contextSettings, MODEL_ROLES } from './settings.js';
+import { loadGlobalSettings } from './config/global-settings.js';
+import { activeProfile, agentFor, contextSettings, DEFAULT_SUMMARY, MODEL_ROLES } from './settings.js';
 import type { Preferences, Settings } from './settings.js';
 import { JD_INSPECT, inspectJudgmentTarget, isJudge } from './judgment-day.js';
-import { createContextWatch } from './context-notice.js';
-import { checkpointText, readRun, resolveActiveRun, runCandidates } from './run-checkpoint.js';
+import { createContextWatch } from './plugin/context-notice.js';
+import { checkpointText, readRun, resolveActiveRun, runCandidates } from './plugin/run-checkpoint.js';
+import { classify, readLayers } from './integrations/integration-config.js';
+import { childTarget, COORDINATOR, registerSessionProfiles } from './session-profile.js';
 import { freeCoordinatorSystem } from './project-assets.js';
 
-export const COORDINATOR = 'mdd-orchestrator';
+export { COORDINATOR };
 
 /**
  * The line appended to the coordinator's prompt so it knows the user's configured preferences.
- * Unset values are left for the coordinator to ask (mode) or default (summary).
+ * With no mode, the coordinator asks; with no summary, it adapts the reply.
  */
 export function preferencesLine(answers: Preferences): string {
-  return `\n\nMDD preferences: mode=${answers.mode ?? 'unset (ask once per run)'}; summary=${answers.summary ?? 'medium'}.\n`;
+  return `\n\nMDD preferences: mode=${answers.mode ?? 'unset (ask once per run)'}; summary=${answers.summary ?? DEFAULT_SUMMARY}.\n`;
 }
 
 /** Settings are read once at startup; an invalid file falls back to defaults instead of disabling MDD. */
@@ -32,38 +34,47 @@ type Draft = {
   permissions: { action: string; resource: string; effect: 'allow' | 'deny' | 'ask' }[];
 };
 
-/**
- * Everything the plugin changes about agents, as one pure function so it can be tested without a
- * host: the configured model per role, the selected coordinator system and preferences, and the judges'
- * lockdown to the one inspection tool. Other agents only lose access to that tool.
- */
-export function applyAgentPolicy(draft: Draft, settings: Settings | undefined, freeSystem?: string): void {
+const CODEGRAPH_HEADING = '\nMDD CodeGraph guidance:';
+const CODEGRAPH_GUIDANCE = `\n${CODEGRAPH_HEADING}
+For structural questions, prefer a read-only CodeGraph query scoped to the exact checkout root, only when that root has its own usable .codegraph/ index and the tool is exposed. Pass that root explicitly; do not use a parent index. With only a parent index, a missing tool or index, or empty, stale or failed results, fall back to native read/search. Never initialize or sync from this guidance; index creation is a separate, explicitly selected and reviewed MDD integration action.
+`;
+
+function codeGraphEnabled(cwd: string): boolean {
+  try {
+    const layers = readLayers({ cwd });
+    // Reuse can coexist with discovery warnings. Activation must fail closed; ownership is immaterial.
+    return !layers.blockers.length && !layers.notes.length && classify('codegraph', layers, []).state === 'reuse';
+  } catch {
+    return false;
+  }
+}
+
+/** Apply models, prompt additions and judge isolation without consulting the host. */
+export function applyAgentPolicy(draft: Draft, settings: Settings | undefined, codeGraph = false, freeSystem?: string): void {
   const id = String(draft.id);
+  const role = MODEL_ROLES.find(candidate => agentFor(candidate) === id);
+  const judge = isJudge(id);
   if (settings) {
     const profile = activeProfile(settings);
-    const role = MODEL_ROLES.find(candidate => agentFor(candidate) === id);
     const model = role ? profile.models[role] : undefined;
     if (model) draft.model = Model.Ref.parse(model);
     if (id === COORDINATOR && profile.freeMode === true && freeSystem !== undefined) draft.system = freeSystem;
     if (id === COORDINATOR && typeof draft.system === 'string' && !draft.system.includes('\nMDD preferences: '))
       draft.system += preferencesLine(profile.answers);
   }
-  if (isJudge(id)) draft.permissions.push(
+  if (codeGraph && role && !judge && typeof draft.system === 'string' && !draft.system.includes(CODEGRAPH_HEADING))
+    draft.system += CODEGRAPH_GUIDANCE;
+  if (judge) draft.permissions.push(
     { action: '*', resource: '*', effect: 'deny' }, { action: JD_INSPECT, resource: '*', effect: 'allow' });
   else draft.permissions.push({ action: JD_INSPECT, resource: '*', effect: 'deny' });
 }
 
 /** Default only fresh native children; never change agent definitions or resumed child models. */
 export function applySubagentModelPolicy(event: { readonly agent: string; readonly tool: string; input: unknown }, settings: Settings | undefined): void {
-  if (!settings || event.agent !== COORDINATOR || event.tool !== 'subagent' ||
-      typeof event.input !== 'object' || event.input === null || Array.isArray(event.input)) return;
-  const input = event.input as Record<string, unknown>;
-  if (input.agent !== 'explore' && input.agent !== 'general') return;
-  // Native OpenCode normalizes empty optional strings to omission in its own before hook.
-  if ((input.model !== undefined && input.model !== '') ||
-      (input.sessionID !== undefined && input.sessionID !== '')) return;
-  const model = activeProfile(settings).subagentModels?.[input.agent];
-  if (model) event.input = { ...input, model };
+  const target = childTarget(event);
+  if (!settings || !target || (target.agent !== 'explore' && target.agent !== 'general')) return;
+  const model = activeProfile(settings).subagentModels?.[target.agent];
+  if (model) event.input = { ...target.input, model };
 }
 
 const inspectInput = z.object({
@@ -86,6 +97,7 @@ export default Plugin.define({
   setup: async ctx => {
     const worktree = ctx.location.project.directory;
     const { directory } = ctx.location;
+    const codeGraph = codeGraphEnabled(directory);
     const { settings, problem } = startupSettings();
     const context = contextSettings(settings && activeProfile(settings));
     if (problem) console.error(`MDD: la configuración global no es válida y se usan los valores por defecto: ${problem}`);
@@ -97,10 +109,29 @@ export default Plugin.define({
       catch (error) { console.error(String(error)); throw error; }
     }
 
-    await ctx.tool.hook('execute.before', event => applySubagentModelPolicy(event, settings));
+    const location = locationKey(directory);
+    const inLocation = (candidate: string) => locationKey(candidate) === location;
+    const originalModels = new Map<string, string | undefined>();
+    const profiles = await registerSessionProfiles(ctx, inLocation, agent => originalModels.get(agent));
+    await ctx.session.hook('prompt', event => profiles.prompt(event.sessionID));
+    await ctx.tool.hook('execute.before', async event => {
+      const target = childTarget(event);
+      if (!target) return;
+      const model = await profiles.child(event.sessionID, target.agent, settings);
+      if (model) event.input = { ...target.input, model };
+    });
 
     const policy: Parameters<typeof ctx.agent.transform>[0] = editor => {
-      for (const agent of editor.list()) editor.update(String(agent.id), draft => applyAgentPolicy(draft as unknown as Draft, settings, freeSystem));
+      for (const agent of editor.list()) editor.update(String(agent.id), draft => {
+        const id = String(draft.id);
+        const role = MODEL_ROLES.find(candidate => agentFor(candidate) === id && candidate !== 'orchestrator');
+        if (role && settings && activeProfile(settings).models[role]) {
+          const original = draft.model;
+          originalModels.set(id, original &&
+            `${original.providerID}/${original.id}${original.variant && original.variant !== 'default' ? `#${original.variant}` : ''}`);
+        }
+        applyAgentPolicy(draft as unknown as Draft, settings, codeGraph, freeSystem);
+      });
     };
     let registration = await ctx.agent.transform(policy);
     // File-backed agents arrive after plugins start. Apply the policy again once they do.
@@ -129,10 +160,9 @@ export default Plugin.define({
       for (const name of Object.keys(event.tools)) if (name !== JD_INSPECT) delete event.tools[name];
     });
 
-    const location = locationKey(directory);
     const sessionInLocation = async (sessionID: string) => {
       const session = await ctx.session.get({ sessionID });
-      return locationKey(session.location.directory) === location;
+      return inLocation(session.location.directory);
     };
     const sessionLocations = new Map<string, Promise<boolean>>();
     const limits = new Map<string, number>();
@@ -196,6 +226,7 @@ export default Plugin.define({
         for await (const event of ctx.event.subscribe({ signal: controller.signal })) {
           if (event.type === 'session.deleted' || event.type === 'session.moved') sessionLocations.delete(event.data.sessionID);
           watch?.observe(event);
+          if (event.type === 'session.deleted') await profiles.deleted(event.data.sessionID);
           if (event.type === 'agent.updated') await reapply();
         }
       } catch (error) { if (!controller.signal.aborted) console.error('MDD: el flujo de eventos terminó:', error); }

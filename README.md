@@ -9,7 +9,7 @@ OpenCode siguen siendo el único límite.
 | | |
 |---|---|
 | Versión | 0.2.0 (privado; se instala desde el checkout) |
-| Host | OpenCode V2 **2.0.22** |
+| Host | OpenCode V2. MDD fija la dependencia `@opencode/plugin` en `2.5.1`. |
 | Node.js | **24.6+ dentro de 24.x**, o **26.4+ dentro de 26.x** |
 | Idioma | El orquestador te habla en español; contratos, artefactos y prompts entre agentes están en inglés |
 | Releases | Etiquetas Git `v<versión>` y [CHANGELOG.md](CHANGELOG.md). Release manual sin push (vigente) y [release automático de preview y stable](docs/installation.md#releases-automáticos-preview-y-stable) (diseñado; se activa solo tras fusionarlo y verificar ajustes y permisos, [ADR 0004](docs/adr/0004-automatic-releases.md)); proceso para mantenedores en [docs/installation.md](docs/installation.md#versiones-y-releases-mantenimiento). Se elige y cambia con `mdd-ai use` ([canales y comandos](docs/installation.md#elegir-y-cambiar-de-versión), [glosario](GLOSSARY.md)). |
@@ -66,15 +66,16 @@ El orquestador decide el **nivel** según el pedido, y podés pedirle otro:
 |---|---|---|
 | **low** | Pedido claro, pocos archivos | `apply` → checks (más `explore` o `verify` si hacen falta) |
 | **medium** | Varios pasos, requisitos claros | `explore` → `plan` → `apply` → `verify` |
-| **high** | Capacidad nueva, requisitos abiertos, API pública, datos o seguridad | `explore` → `propose` → `spec` → `design` → `tasks` → `apply` → `verify` |
+| **high** | Capacidad nueva, requisitos abiertos, API pública, datos o seguridad | `explore` → `propose` → `spec` → `plan` → `tasks` → `apply` → `verify` |
 
 - **Modo automático:** avanza de actor en actor y solo pregunta decisiones que son tuyas.
 - **Modo interactivo:** pregunta antes de cada actor (`Continuar`, `Ajustar`, `Pausar`).
 - **Verify** compara el resultado con cada criterio de aceptación y cada paso del plan, no solo
   con el código de salida de los tests. También intenta romper el cambio con sus propias pruebas
   (casos negativos, de borde y entradas inválidas), lo compara con el estado anterior y separa los
-  bloqueantes de las advertencias. Si hay bloqueantes, en modo automático hace hasta dos rondas de
-  corrección; después decidís vos. Las advertencias quedan como límites.
+  bloqueantes de las advertencias. En modo automático hace hasta dos rondas de corrección por
+  cada problema y las regresiones que cause. La segunda requiere un avance comprobado sobre los
+  bloqueantes y los requisitos incumplidos. Si quedan brechas al detenerse, decidís vos.
 - **Apply** escribe primero la prueba que falla cuando corrige un error o agrega comportamiento
   que se puede probar, y muestra que lo que ya existía y comparte el código tocado sigue igual.
   No hay una regla de una prueba por requisito: se agrega solo la que prueba algo nuevo.
@@ -148,8 +149,8 @@ se aplica al reiniciar OpenCode.
 | `mdd-orchestrator` | Agente primario: decide, delega, pregunta, registra y te resume en español. También trabaja directo. |
 | `mdd-explore` | Investiga y reporta hallazgos concretos con rutas y líneas. |
 | `mdd-risk` | Evalúa complejidad e impacto y recomienda un nivel. |
-| `mdd-plan` | Plan compacto: aceptación, decisiones, tareas y checks. |
-| `mdd-propose` · `mdd-spec` · `mdd-design` · `mdd-tasks` | Planificación completa del nivel high. |
+| `mdd-plan` | En medium integra aceptación, decisiones, tareas y checks; en high toma las decisiones técnicas a partir de la propuesta y la especificación. |
+| `mdd-propose` · `mdd-spec` · `mdd-tasks` | En high, delimitan el alcance, especifican los requisitos y convierten las decisiones de Plan en tareas verificables, respectivamente. |
 | `mdd-apply` | Implementa las tareas asignadas y corre checks enfocados. |
 | `mdd-verify` | Corre los checks y compara con requisitos y plan, sin reparar código. |
 | `mdd-security` | Revisión de seguridad de solo lectura (git y lectura de archivos). |
@@ -166,11 +167,19 @@ En OpenCode, el comando `/ship` (`commands/ship.md`) es la entrada que solo carg
 la skill contiene el procedimiento, está oculta para el modelo y se usa solo si la pedís.
 `/ship` autoriza publicar ese cambio; pedir un borrador con `mdd-pr-body` no.
 
-Además, el orquestador resuelve una sola vez por ejecución las skills relevantes: las que nombrás,
-las de `AGENTS.md` o `.atl/skill-registry.md` y las que tenga instaladas el host. Las anota en el
+Además, el orquestador resuelve una sola vez por ejecución las skills relevantes. Si no indicás
+una ruta, prioriza las del proyecto (incluido `AGENTS.md`), luego las del host y por último las
+copias privadas de MDD. `.atl/skill-registry.md` ayuda a encontrarlas, pero no reemplaza al
+`SKILL.md` original. Las anota en el
 Scope del run file (`- Skills: <ruta> (<actores>)`) y les pasa a los actores la ruta exacta de cada
 `SKILL.md`; cada actor las lee antes de empezar y reporta cuáles cargó. Las skills de las funciones
 aparte (`mdd-grill`, `mdd-pr-body`, `mdd-judgment-day`, `mdd-ship`) las usa solo el orquestador.
+
+MDD incluye `work-unit-commits`, `skill-creator` y `skill-registry` sin depender de Gentle AI.
+Las copias viven dentro del paquete instalado y no reemplazan skills del host con esos nombres.
+Pedile a MDD que actualice `.atl/skill-registry.md` para regenerar el índice del checkout: no se
+escribe durante la instalación ni al iniciar una ejecución. Planificar commits no autoriza
+prepararlos con `git add`, crearlos ni publicarlos.
 
 ## Contratos y herramientas
 
@@ -191,8 +200,16 @@ código: [docs/architecture.md](docs/architecture.md).
 
 ## Configuración
 
-`mdd-ai config` edita perfiles, el modelo de cada agente y las preferencias (`mode` y `summary`).
+`mdd-ai config` edita perfiles, los modelos de los 13 roles actuales y las preferencias (`mode` y `summary`).
+El alias obsoleto `models.mdd-design` se lee como `models.mdd-plan` si falta este último; la lectura
+no cambia el archivo y el guardado desde MDD usa solo los roles actuales.
 Referencia completa: [docs/installation.md](docs/installation.md#configuración).
+
+Para probar otros modelos sin cambiar el perfil global, abrí `/mdd-profile` en la terminal de
+OpenCode V2 o buscá **Seleccionar perfil de MDD** en la paleta. Desde el inicio, elegir un perfil
+abre una sesión con `mdd-orchestrator` antes del primer mensaje; en una sesión principal abierta,
+cambia solo esa sesión. Podés volver a **Usar perfil global** desde el mismo selector.
+Ver [perfil de sesión](docs/installation.md#perfil-de-sesión).
 
 | Comando | Qué hace |
 |---|---|
@@ -210,7 +227,7 @@ Referencia completa: [docs/installation.md](docs/installation.md#configuración)
 .
 ├── assets/opencode/
 │   ├── contracts/        guías que se insertan en los agentes
-│   ├── agents/           los 14 agentes
+│   ├── agents/           los 13 agentes
 │   ├── commands/
 │   │   └── ship.md       /ship
 │   └── skills/           mdd-grill, mdd-pr-body, mdd-judgment-day, mdd-doc, mdd-explain, mdd-cleanup, mdd-ship
@@ -226,10 +243,12 @@ Referencia completa: [docs/installation.md](docs/installation.md#configuración)
 ```powershell
 npm ci --ignore-scripts
 npm run typecheck
-npm test                  # limpia dist/, compila y corre tests/*.test.mjs
+npm test                  # limpia dist/, compila y corre tests/**/*.test.mjs
 ```
 
-Las pruebas aíslan HOME, XDG y APPDATA en un directorio temporal: nunca tocan tu instalación real.
+`npm test` aísla HOME, XDG y APPDATA en un directorio temporal y no ejecuta inferencia.
+Para correr pruebas específicas, medir tiempos o evaluar contratos con tu perfil de OpenCode,
+consultá la [guía de pruebas](docs/testing.md). La evaluación real es manual y requiere `--live`.
 
 Para auditar el volumen registrado por OpenCode, ejecutá `node scripts/context-audit.mjs --view all`.
 Es de solo lectura y emite agregados JSON en unidades de código UTF-16, no tokens ni ocupación
@@ -237,8 +256,8 @@ actual del contexto.
 
 ## Limitaciones
 
-- **Sin validación end-to-end con modelos reales.** La calidad depende de cómo el modelo interprete
-  los contratos; conviene probarlo con tus modelos y ajustar los contratos.
+- **La evaluación de contratos es parcial.** Los casos manuales comprueban conductas observables,
+  no todo el flujo de MDD ni la conformidad de todos los modelos.
 - **El aviso depende de OpenCode.** Sin datos de uso válidos y un límite informado para el modelo,
   MDD no estima el porcentaje. El aviso no evita la compactación ni demuestra un ahorro de tokens.
 - **La evidencia es la que reportan los agentes.** MDD no certifica que un comando se haya
@@ -255,6 +274,7 @@ actual del contexto.
 |---|---|
 | [docs/architecture.md](docs/architecture.md) | Componentes, por qué contratos y no herramientas, qué se aplica por código, cómo extender |
 | [docs/installation.md](docs/installation.md) | Instalación, actualización, migración desde 0.1, diagnóstico y configuración |
+| [docs/testing.md](docs/testing.md) | Pruebas sin inferencia, medición de tiempos y evaluación manual de contratos |
 | [GLOSSARY.md](GLOSSARY.md) | Términos de versiones y canales |
 | [docs/adr/](docs/adr) | Decisiones: etiquetas Git y clon propio, gestor separado, respaldar y reemplazar, releases automáticos |
 | [CHANGELOG.md](CHANGELOG.md) | Notas de cada versión; la 0.2.0 es la línea base histórica |

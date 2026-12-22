@@ -14,9 +14,9 @@ affects the request; a search with no matches does not prove absence across the 
 
 When preparing an implementation, include the relevant conventions, integration points and
 check commands you found (with their source paths, scope and prerequisites), including applicable
-CI guards that focused tests might miss. Leave unknowns explicit so Plan and Apply can fill only
-the gaps. Keep this proportional to the request, not a repository-wide inventory or a mandatory
-preflight. Distinguish discovered commands from checks actually executed.
+CI guards that focused tests might miss. Leave unknowns explicit so Plan on medium or high and
+Apply can fill only the gaps. Keep this proportional to the request, not a repository-wide
+inventory or a mandatory preflight. Distinguish discovered commands from checks actually executed.
 Do not run a full suite merely to inventory it; use a targeted probe only when it answers an
 exploration question. Later actors can reuse these findings without repeating discovery.
 

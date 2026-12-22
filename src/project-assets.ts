@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { scopedPath } from './safe-paths.js';
+import { scopedPath } from './shared/safe-paths.js';
 import { MODEL_ROLES, agentFor } from './settings.js';
 
 export const PACKAGE_ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -14,6 +14,7 @@ export const MDD_CONTRACTS = Object.freeze([
   'assets/opencode/contracts/workflow.md',
   'assets/opencode/contracts/run-file.md',
   'assets/opencode/contracts/actor.md',
+  'assets/opencode/contracts/task-graph.md',
 ]);
 
 /** Assets installed into the user's OpenCode config, where the host resolves them by name. */
@@ -28,9 +29,18 @@ export const MDD_ASSETS = Object.freeze([
   'assets/opencode/skills/mdd-explain/SKILL.md', 'assets/opencode/skills/mdd-explain/assets/template.html',
   'assets/opencode/skills/mdd-explain/references/authoring.md',
   'assets/opencode/skills/mdd-ship/SKILL.md', 'assets/opencode/commands/ship.md',
+  'assets/opencode/plugins/mdd-profile/tui.ts',
 ]);
 
-export const MDD_PACKAGED_ASSETS = Object.freeze([...MDD_ASSETS, ...MDD_CONTRACTS, FREE_COORDINATOR_ASSET]);
+// These skill IDs can already belong to the user. Keep even identical copies out of host ownership.
+export const MDD_PACKAGED_ASSETS = Object.freeze([
+  ...MDD_ASSETS, ...MDD_CONTRACTS, FREE_COORDINATOR_ASSET,
+  'assets/opencode/skills/work-unit-commits/SKILL.md', 'assets/opencode/skills/work-unit-commits/NOTICE',
+  'assets/opencode/skills/skill-creator/SKILL.md', 'assets/opencode/skills/skill-creator/NOTICE',
+  'assets/opencode/skills/skill-creator/references/skill-style-guide.md',
+  'assets/opencode/skills/skill-registry/SKILL.md', 'assets/opencode/skills/skill-registry/NOTICE',
+  'assets/opencode/skills/skill-registry/assets/refresh.mjs',
+]);
 
 type Asset = { path: string; content: string; digest: string };
 const digestOf = (text: string) => createHash('sha256').update(text).digest('hex');
