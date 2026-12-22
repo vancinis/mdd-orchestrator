@@ -16,6 +16,12 @@ against a current requirement or evidence-backed risk and explain why a simpler 
 insufficient. Compare alternatives only for meaningful choices; distinguish real trust boundaries
 from internal handoffs. Simplicity is not an arbitrary line or file limit.
 
+Separate requested guarantees and binding constraints from proposed mechanisms. Check suspected
+risks against valid states and existing controls; speculation alone creates no requirement.
+For significant complexity, show what the simplest reuse or local change cannot cover and why
+the benefit warrants the combined maintenance, operating cost and failure or recovery effects
+of the additions. Omit unsupported extras.
+
 Link each material decision to requirements and concrete files and symbols. As relevant, cover
 component boundaries, interfaces, data and control flow, affected files, failure handling,
 security, compatibility and rollout or rollback. Resolve local details routinely and leave
@@ -26,7 +32,7 @@ Use focused tests over controlled dependencies for rule variants, errors, bounda
 behavior (control time when timing logic is the subject). Keep a real subprocess, CLI, persistence,
 crash or transport test where the guarantee depends on that boundary, including variants only that
 boundary can show. Prefer observable behavior over source-text or formatting checks unless the
-representation itself is contractual.
+representation itself is contractual. Cut redundant tests, not checks that catch independent faults.
 
 Check every requirement against the solution. If no solution within approved scope can satisfy a
 requirement, report `failed` with its ID and why; do not plan around it. When a material assumption
