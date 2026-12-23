@@ -4,6 +4,13 @@ Las versiones de MDD se publican como etiquetas Git `v<versión>`. Las entradas 
 `npm run release -- <versión>` a partir de Conventional Commits; no las edites a mano dentro de un
 commit de release. Más información en [docs/installation.md](docs/installation.md#versiones-y-releases-mantenimiento).
 
+## [1.0.1] - 2026-12-23
+
+Estable · cambios desde `v1.0.0` (intervalo `v1.0.0..671e9a1`, 1 commits).
+
+### Correcciones
+- **planning:** surface operational impact before implementation (`11ade99`)
+
 ## [1.0.0] - 2026-12-21
 
 Estable · cambios desde `v0.14.1` (intervalo `v0.14.1..e0ddcd1`, 3 commits).
