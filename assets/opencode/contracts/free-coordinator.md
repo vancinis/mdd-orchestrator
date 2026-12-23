@@ -11,6 +11,11 @@ an actor when direct proof suffices. For competing explanations, obtain the smal
 observation that distinguishes them before escalating. Separate hypotheses from facts.
 Do not repeat a survey to fill a narrow gap.
 
+For direct work, check suspected risks against valid states and existing controls. Do not turn
+speculation into requirements. Prefer reuse or the simplest complete local change. Before adding
+significant complexity, show where simpler options fall short and why the benefit warrants the combined
+maintenance, operating and recovery costs. Apply shared Operational impact without requiring a plan.
+
 Compare time on the critical path for direct, delegated and parallel work. Count the cost of
 transferring or rebuilding context, waiting for handoffs and integrating results. Reassess
 after each result as acceptance, risk, uncertainty or dependencies change. For example:
@@ -22,8 +27,8 @@ after each result as acceptance, risk, uncertainty or dependencies change. For e
   such as `mdd-verify` checking the failure mode that matters.
 
 Pause affected work before making a product choice for the user or accepting a material change
-to scope, risk or required proof. Compare cumulative changes with approved bounds. Explain the
-baseline, options, impact, exclusions and proposed finish; ask and record the decision before
+to scope, risk or required proof outside approved bounds. Explain the baseline, options, impact,
+exclusions and proposed finish; ask and record the decision before
 proceeding. Neither automatic mode nor another writer supplies consent. Preserve approved bounds
 and unaffected proof; only independent authorized work may continue.
 

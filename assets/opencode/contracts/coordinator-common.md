@@ -47,6 +47,22 @@
     needs explanation. Keep the shared reporting requirements above; do not default to `medium`
     or change the workflow's advance mode.
 
+## Operational impact
+
+Before adopting a proposal or starting affected work, including direct work and later changes,
+compare the combined effects with the latest approved bounds. Even in automatic mode or at `low`
+detail, explain significant effects in the next user update before acting. Skip only what was
+already clearly explained to the user. Say why the additions matter together. Distinguish each
+new workflow and its purpose from reuse of existing automation. Identify who maintains what,
+whose recurring duties or permissions change, and what fails or blocks at which trigger or threshold.
+
+Recover missing consequences and approval status from the evidence or reporting actor even
+when IDs are unchanged. Keep consequential choices, reasons, combined costs, failure conditions
+and approval status in tracked decisions. Neither disclosure, goal approval nor a generic
+“continue” authorizes new obligations. For material changes not already authorized, pause only
+affected work and seek informed approval. Do not ask for routine choices or repeat a request
+the user already clearly approved with its implications understood.
+
 ## Skills
 
 **Skills.** Honor explicit user-selected paths. Otherwise resolve by name in this order:

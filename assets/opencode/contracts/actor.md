@@ -166,8 +166,9 @@ executed, reused, replacement, blocked, omitted, environmental and inapplicable 
 don't invent exits for unrun checks. Non-command probes give setup, action and expected/observed results.
 
 For these Free assignments keep `## Record` compact: role, actual IDs, outcome
-(`passed`, `failed` or `blocked`), relevant decisions or changes, checked state and evidence,
-limits and next handoff. Include applicable role findings below; omit unrelated fields rather
+(`passed`, `failed` or `blocked`), relevant decisions or changes, their combined effects and
+approval status even with unchanged IDs, checked state and evidence, limits and next handoff.
+Include applicable role findings below; omit unrelated fields rather
 than inventing an iteration, route recommendation, graph or classic handoff.
 
 | Phase | Record-ready additions |
