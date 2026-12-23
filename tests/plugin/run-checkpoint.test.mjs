@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import {
-  checkpointText, extractCheckpoint, readRun, resolveActiveRun, runCandidates, runFileTargets,
+  checkpointText, extractCheckpoint, readRun, readRunRecord, resolveActiveRun, runCandidates, runFileTargets,
 } from '../../dist/plugin/run-checkpoint.js';
 
 const A = '20261101-run-a';
@@ -187,6 +187,20 @@ test('hard-linked files and nonregular run paths are rejected', (t) => {
   fs.unlinkSync(target);
   fs.mkdirSync(target);
   assert.equal(checkpoint(root, [write(A)])[0].kind, 'unreadable');
+});
+
+test('resume reads exact UTF-8 bytes and distinguishes absence from unsafe or undecodable data', (t) => {
+  const bytes = Buffer.from(`\uFEFF${document('active', '## Log\r\n')}`);
+  const root = fixture(t, { [A]: bytes });
+  assert.deepEqual(readRunRecord(root, A).bytes, bytes);
+  assert.equal(readRunRecord(root, B).state, 'missing');
+  const target = path.join(root, file(B));
+  fs.mkdirSync(target);
+  assert.equal(readRunRecord(root, B).state, 'unknown');
+  fs.rmdirSync(target);
+  fs.writeFileSync(target, Buffer.from([0xff]));
+  assert.equal(readRunRecord(root, B).state, 'unknown');
+  assert.equal(readRun(root, B).state, 'unknown');
 });
 
 test('a linked run directory cannot supply checkpoint text', (t) => {

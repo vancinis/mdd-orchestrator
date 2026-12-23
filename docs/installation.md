@@ -511,6 +511,7 @@ vuelven a leer la configuración de modelos al iniciar trabajo nuevo, como se ex
 | `profiles.<nombre>.subagentModels.explore` / `.general` | `proveedor/modelo[#variante]`, solo para llamadas nuevas desde `mdd-orchestrator` | OpenCode resuelve el modelo de forma nativa |
 | `profiles.<nombre>.answers.mode` | `automatic` (avanza sin preguntar) o `interactive` (pregunta antes de cada actor) | El orquestador lo pregunta una vez por ejecución |
 | `profiles.<nombre>.answers.summary` | `low`, `medium`, `detailed` o `adaptive` | A criterio del orquestador |
+| `profiles.<nombre>.freeMode` | `true` activa Free Mode para el perfil activo; `false` conserva el flujo clásico | `false` |
 | `profiles.<nombre>.context.notice` | `true` o `false`: aviso al llegar al umbral | `true` |
 | `profiles.<nombre>.context.checkpoint` | `true` o `false`: punto de control al compactar | `true` |
 | `profiles.<nombre>.context.noticeThreshold` | Entero de 10 a 95: porcentaje del límite de contexto | `70` |
@@ -531,6 +532,23 @@ En **Preferencias → Nivel de detalle de los reportes**, **A criterio del orque
 **Sin fijar** elimina la preferencia guardada y deja el detalle a criterio del orquestador.
 **Medio** solo se aplica si lo elegís explícitamente. Ninguna de estas opciones cambia el modo
 de avance, los reportes internos de los actores ni los requisitos de verificación.
+
+### Free Mode
+
+En `mdd-ai config`, elegí **Experimental → Free Mode → Activado** y después **Guardar y salir**.
+También podés agregar `"freeMode": true` al perfil activo en `mdd.config.json`. En las ejecuciones
+nuevas, el orquestador elige qué actores usar, cuántos y en qué orden, sin elegir `low`, `medium`
+ni `high`. El modo de interacción `automatic` o `interactive` no cambia.
+
+Abrí una sesión nueva después de cambiar el flujo. Para volver al clásico, elegí **Desactivado**
+o poné `freeMode` en `false` y abrí otra sesión. Para retomar una ejecución,
+usá un perfil con el mismo flujo con el que la empezaste; cambiar de perfil no convierte una
+ejecución existente. Si tu configuración ya usa `experimentalFreeMode`, podés reemplazarla por
+`freeMode`; si figuran las dos, prevalece `freeMode`.
+
+Free carga su contrato y las reglas compartidas del paquete. Si alguno no es válido, el inicio
+falla en vez de cambiar al clásico. [La comparación local](free-comparison.md) permite revisar
+las instrucciones, pero no mide cómo las sigue el modelo.
 
 ### Aviso de contexto y punto de control
 

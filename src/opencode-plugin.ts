@@ -9,6 +9,7 @@ import { createContextWatch } from './plugin/context-notice.js';
 import { checkpointText, readRun, resolveActiveRun, runCandidates } from './plugin/run-checkpoint.js';
 import { classify, readLayers } from './integrations/integration-config.js';
 import { childTarget, COORDINATOR, registerSessionProfiles } from './session-profile.js';
+import { freeCoordinatorSystem } from './project-assets.js';
 
 export { COORDINATOR };
 
@@ -49,7 +50,7 @@ function codeGraphEnabled(cwd: string): boolean {
 }
 
 /** Apply models, prompt additions and judge isolation without consulting the host. */
-export function applyAgentPolicy(draft: Draft, settings: Settings | undefined, codeGraph = false): void {
+export function applyAgentPolicy(draft: Draft, settings: Settings | undefined, codeGraph = false, freeSystem?: string): void {
   const id = String(draft.id);
   const role = MODEL_ROLES.find(candidate => agentFor(candidate) === id);
   const judge = isJudge(id);
@@ -57,6 +58,7 @@ export function applyAgentPolicy(draft: Draft, settings: Settings | undefined, c
     const profile = activeProfile(settings);
     const model = role ? profile.models[role] : undefined;
     if (model) draft.model = Model.Ref.parse(model);
+    if (id === COORDINATOR && profile.freeMode === true && freeSystem !== undefined) draft.system = freeSystem;
     if (id === COORDINATOR && typeof draft.system === 'string' && !draft.system.includes('\nMDD preferences: '))
       draft.system += preferencesLine(profile.answers);
   }
@@ -100,6 +102,13 @@ export default Plugin.define({
     const context = contextSettings(settings && activeProfile(settings));
     if (problem) console.error(`MDD: la configuración global no es válida y se usan los valores por defecto: ${problem}`);
 
+    // A valid opt-in with an unusable policy must not register a classic fallback.
+    let freeSystem: string | undefined;
+    if (settings && activeProfile(settings).freeMode === true) {
+      try { freeSystem = freeCoordinatorSystem(); }
+      catch (error) { console.error(String(error)); throw error; }
+    }
+
     const location = locationKey(directory);
     const inLocation = (candidate: string) => locationKey(candidate) === location;
     const originalModels = new Map<string, string | undefined>();
@@ -121,7 +130,7 @@ export default Plugin.define({
           originalModels.set(id, original &&
             `${original.providerID}/${original.id}${original.variant && original.variant !== 'default' ? `#${original.variant}` : ''}`);
         }
-        applyAgentPolicy(draft as unknown as Draft, settings, codeGraph);
+        applyAgentPolicy(draft as unknown as Draft, settings, codeGraph, freeSystem);
       });
     };
     let registration = await ctx.agent.transform(policy);
