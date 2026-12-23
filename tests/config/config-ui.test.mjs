@@ -22,7 +22,7 @@ function scripted(lines, isTTY = true) {
   const output = [];
   return { prompts, output, io: { isTTY, write: text => output.push(text), read: async prompt => { prompts.push(prompt); return lines.shift(); } } };
 }
-// Existing shortcuts stay stable; 6 opens the optional native subagent models, 7 context and 8 the optional integrations.
+// Existing shortcuts stay stable; Persona is appended as 9.
 const SAVE = '4';
 const CANCEL = '5';
 // The models menu reads the user's installed catalog; tests inject it for determinism.
@@ -67,13 +67,13 @@ function invoke(root, ...args) {
   return result;
 }
 
-test('the main menu preserves 1-7, appends 8 for integrations and never inspects them until opened', async t => {
+test('the main menu preserves 1-8, appends 9 for Persona and inspects integrations only when opened', async t => {
   const root = fixture(t);
   const trap = new Proxy({}, { get: (_, name) => () => assert.fail(`integration engine ${String(name)} must not run on the main menu`) });
   const script = scripted([CANCEL]);
   assert.equal(await runConfigUI(root, script.io, { ...noCatalog, integrations: { engine: trap } }), 'cancelled');
   const text = script.output.join('');
-  for (const [index, label] of ['Perfiles', 'Modelos', 'Preferencias', 'Guardar y salir', 'Cancelar', 'Subagentes nativos', 'Contexto', 'Integraciones'].entries()) {
+  for (const [index, label] of ['Perfiles', 'Modelos', 'Preferencias', 'Guardar y salir', 'Cancelar', 'Subagentes nativos', 'Contexto', 'Integraciones', 'Persona'].entries()) {
     assert.match(text, new RegExp(`^.\\s${index + 1}\\s{2}${label}`, 'm'), label);
   }
   // Deliberately narrowed: the menu hint for entry 8 now names Engram; telemetry/workers/memory stay retired.
@@ -667,4 +667,127 @@ test('queueing an install alone never adds an init action', async t => {
   await runConfigUI(root, scripted([INTEGRATIONS, 'o1', 'volver', SAVE, '2']).io, { ...noCatalog, integrations: { engine, deps: { cwd: root } } });
   assert.deepEqual(calls.apply[0].actions.map(a => a.kind), ['install']);
   assert.deepEqual(calls.check, []);
+});
+
+const PERSONA = '9';
+const SIDE = 'persona-selections.json';
+function personaFiles(root) {
+  const dir = join(root, 'personas');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'Zeta.md'), 'Usa ejemplos.');
+  writeFileSync(join(dir, 'Ágil.md'), 'Resume primero.');
+  writeFileSync(join(dir, 'blank.md'), '   ');
+  return dir;
+}
+async function runPersona(root, lines, outcome = 'saved', deps = noCatalog) {
+  const script = scripted(lines);
+  assert.equal(await runConfigUI(root, script.io, deps), outcome);
+  return script.output.join('');
+}
+const selectionsAt = root => JSON.parse(readFileSync(join(root, SIDE), 'utf8'));
+
+test('Persona defaults to none with missing, empty and populated global catalog; Enter never selects a file', async t => {
+  const root = fixture(t);
+  const dir = join(root, 'personas');
+  const missing = await runPersona(root, [PERSONA, '', SAVE]);
+  assert.ok(missing.includes(dir));
+  assert.match(missing, /❯ 1 {2}Sin persona/);
+  assert.deepEqual(readdirSync(root), ['mdd.config.json']);
+  mkdirSync(dir);
+  assert.match(await runPersona(root, [PERSONA, '', SAVE]), /❯ 1 {2}Sin persona/);
+  assert.deepEqual(readdirSync(dir), []);
+  personaFiles(root);
+  const populated = await runPersona(root, [PERSONA, '', SAVE]);
+  assert.match(populated, /❯ 1 {2}Sin persona/);
+  assert.match(populated, /^ {2}2 {2}Zeta\.md *\n {2}3 {2}Ágil\.md/m);
+  assert.doesNotMatch(populated, /blank\.md/);
+  assert.equal(existsSync(join(root, SIDE)), false);
+});
+
+test('Persona drafts are independent by profile and stale selections can be kept, replaced or cleared', async t => {
+  const root = fixture(t);
+  const dir = personaFiles(root);
+  await runPersona(root, [PERSONA, 'Zeta.md', '1', '1', 'work', PERSONA, 'Ágil.md', SAVE]);
+  assert.deepEqual(selectionsAt(root), { default: 'Zeta.md', work: 'Ágil.md' });
+  assert.deepEqual(loadSettings(root), changeProfile(defaultSettings(), 'create', 'work'));
+  assert.match(await runPersona(root, [PERSONA, '', SAVE]), /❯ 3 {2}Ágil\.md/);
+  rmSync(join(dir, 'Zeta.md'));
+  const sideBefore = readFileSync(join(root, SIDE));
+  writeFileSync(join(root, `${SIDE}.lock`), '');
+  const stale = await runPersona(root, ['1', '2', 'default', PERSONA, '', SAVE]);
+  assert.match(stale, /Persona\s+Zeta\.md/);
+  assert.match(stale, /❯ 2 {2}Mantener.*Zeta\.md/);
+  assert.doesNotMatch(stale, /guardado parcial/i);
+  assert.deepEqual(readFileSync(join(root, SIDE)), sideBefore);
+  rmSync(join(root, `${SIDE}.lock`));
+  await runPersona(root, [PERSONA, 'Ágil.md', SAVE]);
+  assert.deepEqual(selectionsAt(root), { default: 'Ágil.md', work: 'Ágil.md' });
+  rmSync(dir, { recursive: true });
+  await runPersona(root, [PERSONA, 'Sin persona', SAVE]);
+  assert.deepEqual(selectionsAt(root), { work: 'Ágil.md' });
+  assert.equal(loadSettings(root).activeProfile, 'default');
+});
+
+test('Persona and profile changes leave both stores untouched on Cancel, EOF and integration review Back', async t => {
+  const root = fixture(t);
+  personaFiles(root);
+  await runPersona(root, [PERSONA, 'Zeta.md', SAVE]);
+  const paths = ['mdd.config.json', SIDE].map(name => join(root, name));
+  const before = paths.map(path => readFileSync(path));
+  const { engine, calls } = fakeEngine(root);
+  for (const exit of [[CANCEL], [], [INTEGRATIONS, 'o1', 'volver', SAVE],
+    [INTEGRATIONS, 'o1', 'volver', SAVE, '1', CANCEL]]) {
+    await runPersona(root, ['1', '1', 'work', PERSONA, 'Ágil.md', ...exit], 'cancelled',
+      { ...noCatalog, integrations: { engine, deps: { cwd: root } } });
+    assert.deepEqual(paths.map(path => readFileSync(path)), before);
+  }
+  assert.equal(calls.apply.length, 0);
+});
+
+test('malformed Persona selections are reported and preserved without disabling profile saves', async t => {
+  const root = fixture(t);
+  personaFiles(root);
+  const file = join(root, SIDE);
+  writeFileSync(file, '{"default":');
+  const before = readFileSync(file);
+  const text = await runPersona(root, [PERSONA, '3', '1', '2', SAVE]);
+  assert.match(text, /persona-selections\.json.*repáralo/);
+  assert.deepEqual(readFileSync(file), before);
+  assert.equal(loadSettings(root).profiles.default.answers.mode, 'automatic');
+});
+
+test('Persona save follows settings and precedes integrations, with an explicit partial result and retry', async t => {
+  const root = fixture(t);
+  personaFiles(root);
+  await runPersona(root, [PERSONA, 'Zeta.md', SAVE]);
+  const settingsPath = join(root, 'mdd.config.json');
+  const selectionPath = join(root, SIDE);
+  const before = [settingsPath, selectionPath].map(path => readFileSync(path));
+  const atApply = [];
+  const { engine, calls } = fakeEngine(root);
+  const apply = engine.apply;
+  engine.apply = actions => {
+    atApply.push([loadSettings(root).profiles.default.answers.mode, selectionsAt(root)]);
+    return apply(actions);
+  };
+  const deps = { ...noCatalog, integrations: { engine, deps: { cwd: root } } };
+  const edits = ['3', '2', '', PERSONA, 'Ágil.md', INTEGRATIONS, 'o1', 'volver', SAVE, '2'];
+  writeFileSync(`${settingsPath}.lock`, '');
+  await assert.rejects(runConfigUI(root, scripted(edits.slice()).io, deps), /Local storage unavailable or unsafe/);
+  assert.deepEqual([settingsPath, selectionPath].map(path => readFileSync(path)), before);
+  assert.equal(calls.apply.length, 0);
+  rmSync(`${settingsPath}.lock`);
+
+  writeFileSync(`${selectionPath}.lock`, '');
+  const partial = await runPersona(root, edits.slice(), 'saved', deps);
+  assert.match(partial, /guardado parcial/i);
+  assert.match(partial, /volvé a abrir.*reintent/i);
+  assert.doesNotMatch(partial, /Listo:|Cancelado/);
+  assert.deepEqual(readFileSync(selectionPath), before[1]);
+  assert.equal(loadSettings(root).profiles.default.answers.mode, 'interactive');
+  assert.deepEqual(atApply, [['interactive', { default: 'Zeta.md' }]]);
+  rmSync(`${selectionPath}.lock`);
+  await runPersona(root, [PERSONA, 'Ágil.md', INTEGRATIONS, 'o1', 'volver', SAVE, '2'], 'saved', deps);
+  assert.deepEqual(atApply, [['interactive', { default: 'Zeta.md' }], ['interactive', { default: 'Ágil.md' }]]);
+  assert.deepEqual(selectionsAt(root), { default: 'Ágil.md' });
 });

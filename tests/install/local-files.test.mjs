@@ -17,11 +17,21 @@ function seed(t, content = '{"state":"committed"}') {
 
 test('only the fixed MDD files are reachable', t => {
   const { files } = seed(t, null);
-  assert.deepEqual([...LOCAL_NAMES], ['mdd.config.json', 'mdd/setup-assets.json', 'mdd/integrations/manifest.json']);
-  for (const name of ['../outside.json', '.mdd/telemetry.jsonl', 'mdd/other.json', 'package.json']) {
+  assert.deepEqual([...LOCAL_NAMES], ['mdd.config.json', 'mdd/setup-assets.json', 'mdd/integrations/manifest.json', 'persona-selections.json']);
+  for (const name of ['../outside.json', '.mdd/telemetry.jsonl', 'mdd/other.json', 'package.json', 'personas/custom.md']) {
     assert.throws(() => files.read(name, 100), name);
     assert.throws(() => files.update(name, () => '{}', 100), name);
   }
+});
+
+test('the persona selections sidecar is independently writable', t => {
+  const { files, directory } = seed(t);
+  const name = 'persona-selections.json';
+  assert.equal(files.read(name, 128), undefined);
+  files.update(name, () => '{"default":"custom.md"}', 128);
+  assert.equal(files.read(name, 128), '{"default":"custom.md"}');
+  assert.equal(files.read(NAME, 128), '{"state":"committed"}');
+  assert.deepEqual(fs.readdirSync(directory).sort(), [NAME, name]);
 });
 
 test('update creates parent directories, replaces atomically and removes the lock', t => {

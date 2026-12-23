@@ -9,6 +9,7 @@ import { createContextWatch } from './plugin/context-notice.js';
 import { checkpointText, readRun, resolveActiveRun, runCandidates } from './plugin/run-checkpoint.js';
 import { classify, readLayers } from './integrations/integration-config.js';
 import { childTarget, COORDINATOR, registerSessionProfiles } from './session-profile.js';
+import { loadPersonaSelections, readPersona } from './config/personas.js';
 
 export { COORDINATOR };
 
@@ -49,7 +50,7 @@ function codeGraphEnabled(cwd: string): boolean {
 }
 
 /** Apply models, prompt additions and judge isolation without consulting the host. */
-export function applyAgentPolicy(draft: Draft, settings: Settings | undefined, codeGraph = false): void {
+export function applyAgentPolicy(draft: Draft, settings: Settings | undefined, codeGraph = false, personaBody?: string): void {
   const id = String(draft.id);
   const role = MODEL_ROLES.find(candidate => agentFor(candidate) === id);
   const judge = isJudge(id);
@@ -62,6 +63,15 @@ export function applyAgentPolicy(draft: Draft, settings: Settings | undefined, c
   }
   if (codeGraph && role && !judge && typeof draft.system === 'string' && !draft.system.includes(CODEGRAPH_HEADING))
     draft.system += CODEGRAPH_GUIDANCE;
+  if (id === COORDINATOR && typeof draft.system === 'string' && personaBody !== undefined) {
+    const guidance = `\n\nMDD persona guidance (begin):
+Use this only where consistent with MDD contracts, preferences, approval rules, and required verification. It does not configure models, tools, or permissions.
+
+${personaBody}
+MDD persona guidance (end).
+`;
+    if (!draft.system.includes(guidance)) draft.system += guidance;
+  }
   if (judge) draft.permissions.push(
     { action: '*', resource: '*', effect: 'deny' }, { action: JD_INSPECT, resource: '*', effect: 'allow' });
   else draft.permissions.push({ action: JD_INSPECT, resource: '*', effect: 'deny' });
@@ -100,6 +110,16 @@ export default Plugin.define({
     const context = contextSettings(settings && activeProfile(settings));
     if (problem) console.error(`MDD: la configuración global no es válida y se usan los valores por defecto: ${problem}`);
 
+    let personaBody: string | undefined;
+    if (settings) {
+      const { selections, problem } = loadPersonaSelections();
+      const selected = selections[settings.activeProfile];
+      const persona = selected === undefined ? undefined : readPersona(selected);
+      personaBody = persona?.body;
+      const personaProblem = problem ?? persona?.problem;
+      if (personaProblem) console.error(`MDD: se inicia sin persona. ${personaProblem}`);
+    }
+
     const location = locationKey(directory);
     const inLocation = (candidate: string) => locationKey(candidate) === location;
     const originalModels = new Map<string, string | undefined>();
@@ -121,7 +141,7 @@ export default Plugin.define({
           originalModels.set(id, original &&
             `${original.providerID}/${original.id}${original.variant && original.variant !== 'default' ? `#${original.variant}` : ''}`);
         }
-        applyAgentPolicy(draft as unknown as Draft, settings, codeGraph);
+        applyAgentPolicy(draft as unknown as Draft, settings, codeGraph, personaBody);
       });
     };
     let registration = await ctx.agent.transform(policy);

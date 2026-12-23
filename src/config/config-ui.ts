@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { CONTEXT_DEFAULTS, contextSettings, defaultSettings, MODEL_ROLES, NATIVE_SUBAGENTS, parseContext, parseModel, parseSettings, profileName } from '../settings.js';
 import type { ModelRole, NativeSubagent, Mode, Preferences, Summary } from '../settings.js';
 import { loadGlobalSettings, saveGlobalSettings } from './global-settings.js';
@@ -10,10 +11,12 @@ import { listModels, listVariants, providersOf } from './model-catalog.js';
 import type { ModelCatalog, VariantCatalog } from './model-catalog.js';
 import { createIntegrationsSession } from '../integrations/integrations-ui.js';
 import type { IntegrationsOptions } from '../integrations/integrations-ui.js';
+import { listPersonas, loadPersonaSelections, savePersonaSelections } from './personas.js';
 
 export type { Choice, ConfigIO } from '../shared/tui.js';
 
 const UNSET = '-';
+const NO_PERSONA = 'Sin persona';
 const MODE_CHOICES: readonly Choice[] = [
   { value: 'automatic', label: 'Automático', hint: 'Avanza de un agente al siguiente sin preguntar' },
   { value: 'interactive', label: 'Interactivo', hint: 'Pregunta antes de cada agente' },
@@ -35,6 +38,7 @@ const MENU: readonly Choice[] = [
   { value: 'subagentes', label: 'Subagentes nativos', hint: 'Modelos de explore y general solo desde mdd-orchestrator' },
   { value: 'contexto', label: 'Contexto', hint: 'Aviso de contexto y punto de control al compactar' },
   { value: 'integraciones', label: 'Integraciones', hint: 'Context7, Engram y CodeGraph opcionales; nada se aplica sin revisión' },
+  { value: 'persona', label: 'Persona', hint: 'Guía opcional del orquestador para el perfil activo' },
 ];
 const PROFILE_MENU: readonly Choice[] = [
   { value: 'crear', label: 'Crear perfil', hint: 'Empieza desde los valores por defecto' },
@@ -44,13 +48,14 @@ const PROFILE_MENU: readonly Choice[] = [
 
 const label = (choices: readonly Choice[], value: string | undefined) => choices.find(choice => choice.value === (value ?? UNSET))!.label;
 
-function overview(draft: Settings): string {
+function overview(draft: Settings, persona: string): string {
   const profile = draft.profiles[draft.activeProfile]!;
   const models = MODEL_ROLES.filter(role => profile.models[role]).length;
   const context = contextSettings(profile);
   return `${heading('MDD \u00b7 Configuración global')}${rows([
     ['Archivo', installationPaths().settingsPath],
     ['Perfil activo', `${draft.activeProfile}  (${Object.keys(draft.profiles).length} en total)`],
+    ['Persona', persona],
     ['Modelos', `${models}/${MODEL_ROLES.length} asignados; el resto hereda el modelo nativo`],
     ['Subagentes nativos', NATIVE_SUBAGENTS.map(agent => `${agent}: ${profile.subagentModels?.[agent] ?? 'sin fijar'}`).join('; ')],
     ['Modo', label(MODE_CHOICES, profile.answers.mode)],
@@ -62,6 +67,30 @@ function overview(draft: Settings): string {
 const KEEP = '\u0000keep';
 const INHERIT = '\u0000inherit';
 const DEFAULT_EFFORT = '\u0000default-effort';
+
+async function editPersona(io: ConfigIO, profile: string, draft: Record<string, string>, storeProblem?: string): Promise<void> {
+  const title = `Persona del perfil ${profile}`;
+  io.write(rows([['Directorio global', join(installationPaths().ownedRoot, 'personas')]]));
+  if (storeProblem) {
+    io.write(note('No se puede editar la selección de persona hasta recuperar su archivo de configuración.'));
+    return;
+  }
+  const { names, problem } = listPersonas();
+  if (problem) io.write(note(problem));
+  else if (!names.length) io.write(note('No hay archivos Markdown válidos en el directorio global.'));
+  const current = draft[profile];
+  const stale = current !== undefined && !names.includes(current);
+  const choices: Choice[] = [
+    { value: UNSET, label: NO_PERSONA },
+    ...(stale ? [{ value: KEEP, label: `Mantener ${current}`, hint: 'El archivo no está disponible o no es válido' }] : []),
+    ...names.map(name => ({ value: name, label: name })),
+  ];
+  const selection = await choose(io, title, choices, {
+    initial: choices.findIndex(choice => choice.value === (stale ? KEEP : current ?? UNSET)),
+  });
+  if (selection === UNSET) delete draft[profile];
+  else if (selection !== KEEP) draft[profile] = selection;
+}
 
 /** `model#variant` split; a bare model has no reasoning-effort override. */
 function splitVariant(model: string | undefined): readonly [string | undefined, string | undefined] {
@@ -184,9 +213,12 @@ export async function runConfigUI(root: string, io: ConfigIO, dependencies: { mo
     throw new ValidationError('mdd config necesita una terminal interactiva. Usá los comandos mdd profile list/create/use, o editá el archivo global mdd/mdd.config.json y validalo con mdd profile list.');
   }
   const draft = loadGlobalSettings();
+  const { selections, problem: storeProblem } = loadPersonaSelections();
+  const personaDraft = { ...selections };
+  if (storeProblem) io.write(note(`Atención: ${storeProblem}`));
   try {
     for (;;) {
-      io.write(overview(draft));
+      io.write(overview(draft, storeProblem ? 'Selección no disponible' : personaDraft[draft.activeProfile] ?? NO_PERSONA));
       try {
         const action = await choose(io, '¿Qué querés hacer?', MENU);
         const profile = draft.profiles[draft.activeProfile]!;
@@ -209,11 +241,25 @@ export async function runConfigUI(root: string, io: ConfigIO, dependencies: { mo
         else if (action === 'preferencias') await editPreferences(io, profile);
         else if (action === 'contexto') await editContext(io, profile);
         else if (action === 'integraciones') await integrations.browse(io);
+        else if (action === 'persona') await editPersona(io, draft.activeProfile, personaDraft, storeProblem);
         else if (action === 'guardar') {
           if (integrations.pending() && await integrations.review(io) === 'back') continue;
           saveGlobalSettings(draft);
-          io.write('\n  Listo: configuración global guardada.\n  Reiniciá OpenCode para cargar el perfil en cualquier proyecto.\n');
-          // Profile persistence is already final here; integration outcomes are reported separately.
+          const personaEntries = Object.entries(personaDraft);
+          let partial = false;
+          if (!storeProblem && (personaEntries.length !== Object.keys(selections).length ||
+              personaEntries.some(([name, filename]) => selections[name] !== filename))) {
+            try { savePersonaSelections(personaDraft); }
+            catch (error) {
+              partial = true;
+              io.write('\n  Guardado parcial: configuración global guardada, pero no se guardaron los cambios de persona.\n');
+              if (error instanceof Error) io.write(note(error.message));
+              io.write(note('Volvé a abrir mdd-ai config, revisá la selección y reintentá el cambio en Persona.'));
+            }
+          }
+          if (!partial) io.write('\n  Listo: configuración global guardada.\n');
+          io.write(note('Reiniciá OpenCode para cargar el perfil en cualquier proyecto.'));
+          // Settings are already committed here; confirmed integrations report their outcomes separately.
           if (integrations.pending()) await integrations.apply(io);
           return 'saved';
         }

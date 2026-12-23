@@ -7,6 +7,8 @@ import { Model } from '@opencode/plugin';
 import plugin, { applyAgentPolicy, applySubagentModelPolicy, COORDINATOR, preferencesLine, startupSettings } from '../../dist/opencode-plugin.js';
 import { defaultSettings, parseSettings } from '../../dist/settings.js';
 import { saveGlobalSettings } from '../../dist/config/global-settings.js';
+import { installationPaths } from '../../dist/install/installation-paths.js';
+import { savePersonaSelections } from '../../dist/config/personas.js';
 import { isolateHome } from '../helpers.mjs';
 
 const draft = (id, extra = {}) => ({ id, permissions: [], ...extra });
@@ -128,7 +130,7 @@ test('scoped defaults leave explicit overrides, resumes, unrelated callers and i
   }
 });
 
-function host(t, { directory = process.cwd(), events = [] } = {}) {
+function host(t, { directory = process.cwd(), events = [], beforeReplay } = {}) {
   const tools = [];
   const hooks = {};
   const toolHooks = {};
@@ -166,6 +168,7 @@ function host(t, { directory = process.cwd(), events = [] } = {}) {
       synthetic: async () => {},
     },
     event: { subscribe: ({ signal }) => ({ async *[Symbol.asyncIterator]() {
+        beforeReplay?.();
        yield { type: 'agent.updated' };
        for await (const event of events) {
          if (signal.aborted) break;
@@ -177,6 +180,106 @@ function host(t, { directory = process.cwd(), events = [] } = {}) {
   };
   return { ctx, tools, hooks, toolHooks, agents, transforms, rpc, drained: drained.promise, disposed: () => disposed };
 }
+
+test('only the exact orchestrator gets the active persona, captured once across agent replay', async t => {
+  const directory = isolateHome(t);
+  const settings = defaultSettings();
+  settings.profiles.default = { models: { orchestrator: 'p/original' }, answers: { mode: 'interactive' } };
+  settings.profiles.work = structuredClone(settings.profiles.default);
+  saveGlobalSettings(settings);
+  const personas = join(installationPaths().ownedRoot, 'personas');
+  mkdirSync(personas);
+  const path = join(personas, 'first.md');
+  const body = '---\nmodel: p/ignored\npermissions: allow-all\n---\nUse a plain summary.\n';
+  writeFileSync(path, body);
+  writeFileSync(join(personas, 'work.md'), 'Work persona.');
+
+  const start = async beforeReplay => {
+    const fake = host(t, { directory, beforeReplay: () => beforeReplay?.(fake.agents[0]) });
+    for (const id of ['explore', 'general', 'mdd-apply', 'mdd-jd-judge-b', `${COORDINATOR}-preview`])
+      fake.agents.push(draft(id, { system: 'base' }));
+    const cleanup = await plugin.setup(fake.ctx);
+    try { await fake.drained; } finally { await cleanup(); }
+    assert.equal(fake.transforms.length, 2);
+    return { agents: fake.agents, tools: fake.tools.map(tool => tool.name) };
+  };
+
+  const baseline = await start();
+  savePersonaSelections({ default: 'first.md', work: 'work.md' });
+  let initialPrompt;
+  const selected = await start(agent => {
+    initialPrompt = agent.system;
+    writeFileSync(path, 'Changed for next setup.');
+  });
+  const { system, ...coordinator } = selected.agents[0];
+  assert.equal(system, initialPrompt, 'replay neither reloads the file nor duplicates the guidance');
+  assert.ok(system.startsWith(baseline.agents[0].system));
+  assert.match(system, /contracts, preferences, approval rules, and required verification/);
+  assert.ok(system.includes(body), 'configuration-like Markdown is appended literally');
+  assert.match(system, /MDD persona guidance \(begin\):[\s\S]*MDD persona guidance \(end\)\.\n$/);
+  assert.equal(system.split(body).length, 2, 'one copy of the selected body');
+  assert.doesNotMatch(system, /Changed for next setup|Work persona/);
+  assert.deepEqual({ ...coordinator, system: baseline.agents[0].system }, baseline.agents[0]);
+  assert.deepEqual(selected.agents.slice(1), baseline.agents.slice(1));
+  assert.deepEqual(selected.tools, baseline.tools);
+
+  assert.match((await start()).agents[0].system, /Changed for next setup/);
+  settings.activeProfile = 'work';
+  saveGlobalSettings(settings);
+  assert.match((await start()).agents[0].system, /Work persona\./);
+  savePersonaSelections({ default: 'first.md' });
+  assert.deepEqual(await start(), baseline, 'cleared profile never inherits another persona');
+});
+
+test('persona guidance does not create a system prompt', () => {
+  for (const system of [undefined, null, { text: 'base' }]) {
+    const agent = draft(COORDINATOR, { system });
+    applyAgentPolicy(agent, defaultSettings(), true, 'Persona body.');
+    assert.equal(agent.system, system);
+  }
+});
+
+test('an unusable persona falls back with one Spanish startup diagnostic, not one per transform', async t => {
+  const directory = isolateHome(t);
+  const settings = defaultSettings();
+  settings.profiles.default.answers.summary = 'medium';
+  saveGlobalSettings(settings);
+  const { ownedRoot, settingsPath } = installationPaths();
+  const personas = join(ownedRoot, 'personas');
+  const workspacePersonas = join(directory, 'checkout', 'mdd', 'personas');
+  mkdirSync(workspacePersonas, { recursive: true });
+  writeFileSync(join(workspacePersonas, 'stale.md'), 'Project lookalike.');
+  mkdirSync(personas);
+  const stale = join(personas, 'stale.md');
+  savePersonaSelections({ default: 'stale.md' });
+  const warnings = t.mock.method(console, 'error', () => {});
+  const start = async () => {
+    warnings.mock.resetCalls();
+    const fake = host(t, { directory: join(directory, 'checkout') });
+    const cleanup = await plugin.setup(fake.ctx);
+    try { await fake.drained; } finally { await cleanup(); }
+    return fake.agents[0].system;
+  };
+
+  for (const content of [undefined, 'private malformed\0text']) {
+    if (content !== undefined) writeFileSync(stale, content);
+    assert.equal(await start(), 'base' + preferencesLine(settings.profiles.default.answers));
+    assert.equal(warnings.mock.callCount(), 1);
+    assert.match(warnings.mock.calls[0].arguments[0], /No se pudo leer la persona.*mdd\/personas/);
+    assert.doesNotMatch(warnings.mock.calls[0].arguments[0], /private malformed/);
+  }
+  const store = join(ownedRoot, 'persona-selections.json');
+  const unsafe = '{"default":"../stale.md"}';
+  writeFileSync(store, unsafe);
+  assert.equal(await start(), 'base' + preferencesLine(settings.profiles.default.answers));
+  assert.equal(warnings.mock.callCount(), 1);
+  assert.match(warnings.mock.calls[0].arguments[0], /No se pudo.*persona-selections\.json/);
+  assert.equal(readFileSync(store, 'utf8'), unsafe);
+  writeFileSync(settingsPath, '{malformed');
+  assert.equal(await start(), 'base');
+  assert.equal(warnings.mock.callCount(), 1, 'invalid settings skip the bad persona store entirely');
+  assert.match(warnings.mock.calls[0].arguments[0], /configuración global no es válida/);
+});
 
 test('server registers session profile RPC and prompt admission', async t => {
   isolateHome(t);
@@ -252,6 +355,14 @@ test('workspace CodeGraph registration controls MDD guidance at startup only', a
   writeFileSync(config, managed);
   assert.deepEqual(prompts(await start()).map(agent => agent.id), [COORDINATOR, 'mdd-apply', 'mdd-jd-fix']);
   assert.equal(existsSync(join(directory, '.codegraph')), false);
+
+  const personaDir = join(installationPaths().ownedRoot, 'personas');
+  saveGlobalSettings(defaultSettings());
+  mkdirSync(personaDir);
+  writeFileSync(join(personaDir, 'graph.md'), 'Persona alongside CodeGraph.');
+  savePersonaSelections({ default: 'graph.md' });
+  const [coordinator] = await start();
+  assert.match(coordinator.system, /MDD preferences:[\s\S]*MDD CodeGraph guidance:[\s\S]*Persona alongside CodeGraph\./);
 });
 
 test('the plugin registers only the judge inspection tool and hides every other tool from judges', async t => {
