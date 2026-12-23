@@ -150,6 +150,14 @@ For repairs, link the originating gap or state uncertainty; report round and bud
 and cite before → after evidence, including regressions. Severity and cause do not decide
 acceptance or authorize a change.
 
+For consequential choices, explain the combined practical effect in Summary. In Record, tie
+IDs to what changes, why and who owns it. Name each added workflow or other automation by
+purpose and distinguish it from extending an existing one. Preserve new privileges, recurring
+duties and the trigger or threshold for observable failures. Approval of a goal does not approve
+new obligations, even when labeled technical. Flag material effects still needing approval.
+Even with unchanged IDs (including Tasks), briefly carry forward effects that still matter
+to the next action. Flag newly apparent consequences for reassessment, not as approved changes.
+
 Include `## Record` in the report for every run-route result, not for standalone security or
 Judgment Day. If known, give your session ID; otherwise the orchestrator keeps the dispatch
 identity. Record deltas, not the artifact; reference unchanged IDs and don't repeat row lists

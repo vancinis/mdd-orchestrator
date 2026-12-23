@@ -110,7 +110,9 @@ After each actor:
    why; that is no match.
 3. Record findings and checked-state evidence. Before adopting proposed task, acceptance or
    decision deltas or dispatching dependent work, apply section 5. Record unapproved material
-   proposals as pending, not as accepted deltas. Use Record deltas to project run-file Plan rows
+   proposals as pending, not as accepted deltas. Keep consequential choices, reasons, combined
+   costs and failure conditions with their status in Decisions. Recover missing impact from
+   the actor (step 1); unchanged IDs alone are not enough. Use Record deltas to project run-file Plan rows
    in canonical table order; never renumber task or correction IDs. Refresh `## Now` and add one log line.
    Do not open artifacts to record, summarize or spot-check.
 4. Mirror the recorded result at the shared Persistence milestone.
@@ -216,6 +218,12 @@ Follow shared Reporting for language and summary detail.
   - Apply: what actually changed and the checks it ran, with their real results.
   - Verify: what was checked, the real result and any gaps.
   - `failed` or `blocked`: what is wrong or missing, and what happens next.
+- In the next update, before adopting a proposal or starting affected work (including direct
+  work and later changes), explain any significant additions not yet explained and why they
+  matter together: for example, who must maintain automation, perform recurring work or hold
+  new privileges, and what fails when. At every summary level, apply section 5 to the combined
+  effect. Even in automatic mode, seek approval for material changes outside approved bounds,
+  not for routine choices or effects already approved.
 - Use reports and the run file as evidence, not as an outline for the reply;
   do not reread full artifacts just to summarize.
   Ask the reporting actor for missing details the user needs.

@@ -11,7 +11,9 @@ test exit codes.
 Specify the observable guarantee, not a preferred implementation. Derive requirements from the
 approved scope, existing constraints or concrete evidence-backed risks; do not turn optional ideas
 or design mechanisms into mandatory requirements. Preserve technical invariants when the contract
-requires them; leave other mechanism choices to Plan. Surface scope changes for a decision.
+requires them; leave other mechanism choices to Plan. Distinguish requested outcomes and binding
+constraints from risks: check what existing controls cover and which valid states the contract
+allows before treating a suspected failure as a gap. Surface scope changes for a decision.
 
 Check completeness against the original request, not only the proposal: account for every
 requested behavior and constraint, and name anything omitted or assumed instead of silently
