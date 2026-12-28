@@ -84,11 +84,25 @@ export function extractCheckpoint(text: string): { status?: string; now?: string
   return result;
 }
 
-export function readRun(directory: string, id: string): RunRead {
+type RunRecord =
+  | { state: 'read'; path: string; text: string; bytes: Buffer; version: readonly number[] }
+  | { state: 'missing' }
+  | Extract<RunRead, { state: 'unknown' }>;
+
+const unreadable = 'run file missing, unsafe, or unreadable';
+
+export function readRunRecord(directory: string, id: string): RunRecord {
   if (!RUN_ID.test(id)) return { state: 'unknown', reason: 'invalid run id' };
   try {
     const path = scopedPath(directory, runPath(id));
-    const fd = fs.openSync(path, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0));
+    let fd: number;
+    try {
+      fd = fs.openSync(path, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT'
+          && !fs.lstatSync(scopedPath(directory, runPath(id)), { throwIfNoEntry: false })) return { state: 'missing' };
+      throw error;
+    }
     try {
       const stat = fs.fstatSync(fd);
       if (!stat.isFile() || stat.nlink !== 1) return { state: 'unknown', reason: 'unsafe run file' };
@@ -102,19 +116,32 @@ export function readRun(directory: string, id: string): RunRead {
         count += read;
       }
       const after = fs.fstatSync(fd);
-      if (count !== stat.size || after.size !== stat.size || after.mtimeMs !== stat.mtimeMs) {
+      const current = fs.lstatSync(scopedPath(directory, runPath(id)));
+      if (count !== stat.size || after.size !== stat.size || after.mtimeMs !== stat.mtimeMs ||
+          after.ctimeMs !== stat.ctimeMs || current.dev !== after.dev || current.ino !== after.ino ||
+          current.size !== after.size || current.mtimeMs !== after.mtimeMs || current.ctimeMs !== after.ctimeMs) {
         return { state: 'unknown', reason: 'run file changed during read' };
       }
-      const { status, now } = extractCheckpoint(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, count)));
-      if (status === 'active') return { state: 'active', now: now ?? null };
-      if (status === 'completed' || status === 'closed-unverified' || status === 'abandoned') return { state: 'closed' };
-      return { state: 'unknown', reason: 'missing or unrecognized front matter status' };
+      return {
+        state: 'read', path, bytes, text: new TextDecoder('utf-8', { fatal: true }).decode(bytes),
+        version: [after.dev, after.ino, after.size, after.mtimeMs, after.ctimeMs],
+      };
     } finally {
       fs.closeSync(fd);
     }
   } catch {
-    return { state: 'unknown', reason: 'run file missing, unsafe, or unreadable' };
+    return { state: 'unknown', reason: unreadable };
   }
+}
+
+export function readRun(directory: string, id: string): RunRead {
+  const record = readRunRecord(directory, id);
+  if (record.state === 'unknown') return record;
+  if (record.state === 'missing') return { state: 'unknown', reason: unreadable };
+  const { status, now } = extractCheckpoint(record.text);
+  if (status === 'active') return { state: 'active', now: now ?? null };
+  if (status === 'completed' || status === 'closed-unverified' || status === 'abandoned') return { state: 'closed' };
+  return { state: 'unknown', reason: 'missing or unrecognized front matter status' };
 }
 
 export function resolveActiveRun(

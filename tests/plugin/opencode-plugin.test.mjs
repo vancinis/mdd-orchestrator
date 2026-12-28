@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import fs, { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { setImmediate } from 'node:timers/promises';
 import { test } from 'node:test';
 import { Model } from '@opencode/plugin';
@@ -8,6 +8,7 @@ import plugin, { applyAgentPolicy, applySubagentModelPolicy, COORDINATOR, prefer
 import { defaultSettings, parseSettings } from '../../dist/settings.js';
 import { saveGlobalSettings } from '../../dist/config/global-settings.js';
 import { isolateHome } from '../helpers.mjs';
+import { FREE_COORDINATOR_ASSET, freeCoordinatorSystem, MDD_ASSETS, MDD_PACKAGED_ASSETS } from '../../dist/project-assets.js';
 
 const draft = (id, extra = {}) => ({ id, permissions: [], ...extra });
 
@@ -128,14 +129,15 @@ test('scoped defaults leave explicit overrides, resumes, unrelated callers and i
   }
 });
 
-function host(t, { directory = process.cwd(), events = [] } = {}) {
+function host(t, { directory = process.cwd(), events = [], fileSystem } = {}) {
   const tools = [];
   const hooks = {};
   const toolHooks = {};
   const bindings = new Map();
   const rpc = {};
-  const agents = [draft(COORDINATOR, { system: 'base' }), draft('mdd-jd-judge-a'), draft('build')];
+  const agents = [draft(COORDINATOR, { system: 'base' }), draft('mdd-jd-judge-a'), draft('build', { system: 'native prompt' })];
   const transforms = [];
+  let initialSystem;
   const drained = Promise.withResolvers();
   let disposed = 0;
   const ctx = {
@@ -166,6 +168,8 @@ function host(t, { directory = process.cwd(), events = [] } = {}) {
       synthetic: async () => {},
     },
     event: { subscribe: ({ signal }) => ({ async *[Symbol.asyncIterator]() {
+       initialSystem = agents[0].system;
+       if (fileSystem !== undefined) agents[0] = draft(COORDINATOR, { system: fileSystem });
        yield { type: 'agent.updated' };
        for await (const event of events) {
          if (signal.aborted) break;
@@ -175,7 +179,7 @@ function host(t, { directory = process.cwd(), events = [] } = {}) {
        if (!signal.aborted) await new Promise(resolve => signal.addEventListener('abort', resolve, { once: true }));
     } }) },
   };
-  return { ctx, tools, hooks, toolHooks, agents, transforms, rpc, drained: drained.promise, disposed: () => disposed };
+  return { ctx, tools, hooks, toolHooks, agents, transforms, rpc, initialSystem: () => initialSystem, drained: drained.promise, disposed: () => disposed };
 }
 
 test('server registers session profile RPC and prompt admission', async t => {
@@ -271,6 +275,126 @@ test('the plugin registers only the judge inspection tool and hides every other 
   await cleanup();
   assert.equal(fake.transforms.length, 2, 'the agent policy is applied again once file-backed agents arrive');
   assert.equal(fake.disposed(), 2);
+});
+
+const commonAsset = 'assets/opencode/contracts/coordinator-common.md';
+
+test('Free selection replaces only the coordinator at startup and file-backed reapplication', async t => {
+  isolateHome(t);
+  const settings = defaultSettings();
+  const selected = settings.profiles.default;
+  selected.models.orchestrator = 'prov/coord#high';
+  selected.answers = { mode: 'interactive', summary: 'low' };
+  settings.profiles.free = { models: {}, answers: {}, freeMode: true };
+  const classic = '\nClassic coordinator (low, medium, high).\n';
+  const prefs = '\n\nMDD preferences: mode=interactive; summary=low.\n';
+  const freeText = [FREE_COORDINATOR_ASSET, commonAsset]
+    .map(path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')).join('\n\n');
+  assert.doesNotMatch(freeText, /isolated prototype|private fixture entry/i);
+  const open = fs.openSync;
+  let reads = 0;
+  t.mock.method(fs, 'openSync', (path, ...args) => {
+    if (/free-coordinator\.md$|coordinator-common\.md$/.test(String(path))) reads++;
+    return open(path, ...args);
+  });
+  const expected = [];
+  for (const flag of [undefined, true, false]) {
+    if (flag !== undefined) selected.freeMode = flag;
+    saveGlobalSettings(settings);
+    const fake = host(t, { fileSystem: classic });
+    const before = reads;
+    const stop = await plugin.setup(fake.ctx);
+    try {
+      await fake.drained;
+      assert.equal(fake.transforms.length, 2);
+      assert.equal(reads - before, flag === true ? 2 : 0);
+      assert.equal(fake.initialSystem(), (flag === true ? freeText : 'base') + prefs);
+      assert.equal(fake.agents[0].system, (flag === true ? freeText : classic) + prefs);
+      assert.deepEqual(fake.agents.map(agent => agent.id), [COORDINATOR, 'mdd-jd-judge-a', 'build']);
+      assert.equal(fake.agents[2].system, 'native prompt');
+      expected.push(fake.agents.map(({ model, permissions }) => ({ model, permissions })));
+    } finally {
+      await stop();
+    }
+  }
+  assert.deepEqual(expected[0], expected[1]);
+  assert.deepEqual(expected[0], expected[2]);
+  assert.deepEqual(expected[0][0].model, Model.Ref.parse('prov/coord#high'));
+});
+
+for (const file of ['free-coordinator.md', 'coordinator-common.md']) {
+  test(`a true profile with unreadable ${file} rejects before registration`, async t => {
+    isolateHome(t);
+    const settings = defaultSettings();
+    settings.profiles.default.freeMode = true;
+    saveGlobalSettings(settings);
+    const open = fs.openSync;
+    t.mock.method(fs, 'openSync', (path, ...args) => {
+      if (String(path).endsWith(file)) throw new Error('fixture: missing policy');
+      return open(path, ...args);
+    });
+    const log = t.mock.method(console, 'error', () => {});
+    const fake = host(t);
+    const diagnostic = new RegExp(`${file}.*fixture: missing policy`);
+    await assert.rejects(plugin.setup(fake.ctx), diagnostic);
+    assert.match(log.mock.calls[0].arguments[0], diagnostic);
+    assert.equal(fake.transforms.length, 0);
+    assert.equal(fake.agents[0].system, 'base');
+  });
+
+}
+
+for (const asset of [FREE_COORDINATOR_ASSET, commonAsset]) {
+  test(`Free rejects unusable ${asset}`, t => {
+    const root = isolateHome(t);
+    const path = join(root, asset);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(join(root, asset === commonAsset ? FREE_COORDINATOR_ASSET : commonAsset), 'valid');
+    assert.throws(() => freeCoordinatorSystem(root), error => error.message.includes(asset));
+    for (const [content, reason] of [
+      [' \n', /vacío/],
+      ['\0invalid', /bytes nulos/],
+      ['# Free\n<!-- mdd:include contracts/workflow.md -->', /plantilla sin resolver/],
+      ['# Free\nMDD preferences: mode=automatic', /preferencias reservada/],
+      [Buffer.from([0xff]), /encoded data was not valid/],
+      ['a'.repeat(32 * 1024 + 1), /size limit/],
+    ]) {
+      writeFileSync(path, content);
+      assert.throws(() => freeCoordinatorSystem(root), reason);
+    }
+    assert.ok(MDD_PACKAGED_ASSETS.includes(asset));
+    assert.ok(!MDD_ASSETS.includes(asset));
+  });
+}
+
+test('Free counts both policies and separator in UTF-8 bytes', t => {
+  const root = isolateHome(t);
+  const path = join(root, commonAsset);
+  mkdirSync(dirname(path), { recursive: true });
+  const free = 'a'.repeat(32 * 1024 - 4);
+  writeFileSync(join(root, FREE_COORDINATOR_ASSET), free);
+  writeFileSync(path, 'ñ');
+  assert.ok(freeCoordinatorSystem(root) === `${free}\n\nñ`);
+  writeFileSync(path, 'ñ!');
+  assert.throws(() => freeCoordinatorSystem(root), /Free.*32768/);
+});
+
+test('an invalid Free flag is diagnosed and uses the invalid-settings classic path', async t => {
+  const directory = isolateHome(t);
+  const settings = defaultSettings();
+  saveGlobalSettings(settings);
+  settings.profiles.default.freeMode = 'true';
+  writeFileSync(join(directory, 'opencode', 'mdd', 'mdd.config.json'), JSON.stringify(settings));
+  const warn = t.mock.method(console, 'error', () => {});
+  const fake = host(t);
+  const stop = await plugin.setup(fake.ctx);
+  try {
+    await fake.drained;
+    assert.equal(fake.agents[0].system, 'base');
+    assert.match(warn.mock.calls[0].arguments[0], /freeMode must be true or false/);
+  } finally {
+    await stop();
+  }
 });
 
 function step(assistantMessageID, used, { sessionID = 'local', agent = COORDINATOR, location } = {}) {

@@ -1,5 +1,9 @@
 ## Shared task graph
 
+For Free, carry forward dependencies and gates, exact ownership (including shared outputs),
+preserved behavior, coverage and checks by owner. Serialize conflicts and wait for prerequisites.
+The mandatory graph format and batch schedule below are classic only; Free has no actor cap.
+
 Use this guidance when producing the medium Plan or high Tasks execution handoff. The graph is a
 Markdown planning artifact, not a runtime scheduler or a change to the approval process.
 
@@ -26,7 +30,7 @@ IDs in execution order where possible. IDs are not scheduling priorities: change
 without changing identity, but never renumber or reuse existing task or correction IDs, erase causal
 history, or treat a schedule change as approval to expand scope.
 
-A batch may be a singleton. Parallel batches have at most three Apply actors, disjoint edit
+On classic, a batch may be a singleton. Parallel batches have at most three Apply actors, disjoint edit
 surfaces and no dependencies between their tasks, including indirect dependencies. Dependent
 tasks stay sequential even with disjoint files; independent tasks sharing a file must be serialized.
 Name the shared path and writer order in the table (as a sequencing reason) and what later writers

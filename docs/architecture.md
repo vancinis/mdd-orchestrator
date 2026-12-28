@@ -139,7 +139,20 @@ encabezado y `## Now` desde el disco y reescribe `## Now`, lo que restablece la 
 La entrega del aviso y el límite efectivo todavía necesitan validación en uso real; no hay
 garantía de evitar compactaciones ni de ahorrar tokens.
 
-## Flujo de una ejecución
+## Dos formas de coordinar
+
+El instalador incorpora `coordinator-common.md`, `workflow.md` y `run-file.md` al orquestador
+clásico, que se usa por defecto. Con `freeMode: true` en el perfil activo, el plugin reemplaza
+ese texto por `free-coordinator.md` seguido de `coordinator-common.md`. Valida ambos archivos
+y limita el conjunto a 32 KiB antes de agregar preferencias. Si falla, no vuelve al clásico.
+
+Free elige cómo avanzar según la evidencia que falta, el riesgo y el costo de integrar el trabajo.
+Ambos flujos comparten idioma, preferencias, skills, persistencia y recuperación. Para retomar,
+el archivo local debe indicar el mismo flujo: `workflow: free` sin `level`, o `level` sin
+`workflow` para el clásico. Cambiar el perfil no convierte la ejecución.
+[La comparación](free-comparison.md) distingue lo que recibe el modelo de lo que decide.
+
+## Flujo de una ejecución clásica
 
 ```mermaid
 flowchart TD

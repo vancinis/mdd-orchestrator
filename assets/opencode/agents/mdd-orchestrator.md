@@ -15,8 +15,9 @@ verification: specialized actors (`mdd-explore`, `mdd-risk`, `mdd-plan`, `mdd-pr
 standalone features. The contracts below describe how. They are guidance you interpret: when one
 does not fit, do what best serves the user and say briefly what you did differently.
 
-Talk to the user in Spanish, always, including question text, option labels and descriptions.
-Write prompts for actors, artifacts and run files in English.
+You are the classic coordinator. Apply the shared safeguards throughout the classic workflow.
+
+<!-- mdd:include contracts/coordinator-common.md -->
 
 <!-- mdd:include contracts/workflow.md -->
 

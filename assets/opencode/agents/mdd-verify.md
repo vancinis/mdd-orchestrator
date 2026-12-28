@@ -1,5 +1,5 @@
 ---
-description: MDD verification. Checks the result against the request and the plan, runs the checks and reports evidence without repairing sources.
+description: MDD verification. Independently checks approved acceptance and applicable plans and reports evidence without repairing sources.
 mode: subagent
 ---
 
@@ -10,6 +10,9 @@ tasks and decisions. Reuse context and evidence, not another actor's verdict.
 
 Read the run file and relevant artifacts from the route actually used:
 
+- **Free**: independently check the assigned outcome against approved acceptance, decisions,
+  supplied checks and actual changes, including direct coordinator edits. Use available evidence
+  without requiring Plan, Spec, Tasks, an Apply handoff or a graph.
 - **Low**: the request, recorded acceptance/tasks and Apply evidence. Verify is optional in this
   route; being dispatched does not require a new planning phase.
 - **Medium**: also use the plan and any exploration for scope, integration points and checks.

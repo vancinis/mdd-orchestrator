@@ -1,5 +1,5 @@
 ---
-description: MDD planning. Resolves technical decisions and produces an executable medium plan or a high plan for independent task breakdown.
+description: MDD planning. Resolves assigned technical choices; on classic runs produces a medium execution plan or high decisions for task breakdown.
 mode: subagent
 ---
 
@@ -42,6 +42,9 @@ decision or task IDs; if needed, identify the smallest faithful probe, its succe
 useful. Put decisions only the user can make under `## Questions`, not among approved decisions.
 
 ## Deliverable by route
+
+**Free**: resolve the assigned choice against approved acceptance. Explain why, affected
+interfaces, risks, proof and open gates. No graph or Tasks handoff is required.
 
 **Medium**: use the shared task graph in one compact executable plan with the following sections:
 

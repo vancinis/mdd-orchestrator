@@ -194,7 +194,9 @@ const damageScanText = (path, text) => DOCUMENTED_DAMAGE_EXAMPLES[path]
   ? text.replace(DOCUMENTED_DAMAGE_EXAMPLES[path], '') : text;
 
 test('changed contracts and docs are UTF-8, LF and BOM-free without damaged text', () => {
-  for (const path of ['assets/opencode/contracts/actor.md', 'assets/opencode/contracts/workflow.md', 'docs/installation.md', 'docs/architecture.md', 'README.md', 'GLOSSARY.md']) {
+  for (const path of ['assets/opencode/contracts/actor.md', 'assets/opencode/contracts/workflow.md',
+    'assets/opencode/contracts/coordinator-common.md', 'assets/opencode/contracts/free-coordinator.md',
+    'docs/installation.md', 'docs/architecture.md', 'README.md', 'GLOSSARY.md']) {
     const bytes = fs.readFileSync(new URL(`../../${path}`, import.meta.url));
     const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     assert.notEqual(bytes.subarray(0, 3).toString('hex'), 'efbbbf', `${path}: BOM`);
@@ -225,18 +227,18 @@ test('merged actor contract preserves optional tools, UTF-8 rules and substantiv
 });
 
 test('the docs describe run persistence: local or versioned markers and the Engram copy', () => {
-  const contract = read('assets/opencode/contracts/run-file.md');
+  const contract = read('assets/opencode/contracts/coordinator-common.md').split('## Persistence\n')[1];
   const docs = read('README.md') + '\n' + read('docs/architecture.md');
   for (const marker of ['# mdd: local', '# mdd: versioned']) {
-    assert.ok(contract.includes(marker), `run-file.md lacks "${marker}"`);
+    assert.ok(contract.includes(marker), `shared Persistence lacks "${marker}"`);
     assert.ok(docs.includes(marker), `README or architecture lacks "${marker}"`);
   }
   for (const path of ['README.md', 'docs/architecture.md']) assert.doesNotMatch(read(path), /borrá ese archivo/, `${path} still says to delete the file`);
   assert.match(docs, /Engram/, 'README or architecture mentions Engram');
 });
 
-test('the run-file contract looks for Engram behind Code Mode before declaring it unavailable', () => {
-  const contract = read('assets/opencode/contracts/run-file.md').replace(/\s+/g, ' ');
+test('shared Persistence looks for Engram behind Code Mode before declaring it unavailable', () => {
+  const contract = read('assets/opencode/contracts/coordinator-common.md').split('## Persistence\n')[1].replace(/\s+/g, ' ');
   assert.match(contract, /only through Code Mode: then call `execute` with `search\('engram mem_save'\)`/);
   assert.match(contract, /a missing name in your direct tool list does not mean Engram is unavailable/);
   assert.match(contract, /memory tools are unavailable \(not found by the lookup above\)/);

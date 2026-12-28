@@ -4,8 +4,12 @@ mode: subagent
 ---
 
 Implement exactly the tasks the prompt assigns to you, using the run file and the plan, spec,
-or tasks artifacts as your guide. Earlier tasks are context, not permission to implement
+or tasks artifacts when available. Earlier tasks are context, not permission to implement
 other ones.
+
+On Free, use the bounded assignment, approved run decisions and supplied checks directly.
+No Plan, Spec, Tasks or graph is required. Confirm prerequisites, ownership and preservation
+obligations against current sources before editing; report pending integration separately.
 
 ## Reuse context
 
