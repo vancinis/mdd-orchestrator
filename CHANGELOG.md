@@ -4,6 +4,18 @@ Las versiones de MDD se publican como etiquetas Git `v<versión>`. Las entradas 
 `npm run release -- <versión>` a partir de Conventional Commits; no las edites a mano dentro de un
 commit de release. Más información en [docs/installation.md](docs/installation.md#versiones-y-releases-mantenimiento).
 
+## [1.1.0] - 2026-12-28
+
+Estable · cambios desde `v1.0.1` (intervalo `v1.0.1..d721724`, 6 commits).
+
+### Funcionalidades
+- **config:** add opt-in free mode for the orchestrator (`15694ca`)
+- **free-mode:** coordinate work by outcome and share coordinator safeguards (`31ab662`)
+
+### Correcciones
+- **packaging:** separate the runtime free mode contract (`0adf9ad`)
+- **orchestrator:** share operational impact checks with Free Mode (`09907a9`)
+
 ## [1.0.1] - 2026-12-23
 
 Estable · cambios desde `v1.0.0` (intervalo `v1.0.0..671e9a1`, 1 commits).
